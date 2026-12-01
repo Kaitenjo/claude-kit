@@ -18,6 +18,12 @@
       "source": "./plugins/auto-effort",
       "description": "Mod: sceglie automaticamente l'effort di ragionamento in base alla richiesta",
       "category": "productivity"
+    },
+    {
+      "name": "mod-manager",
+      "source": "./plugins/mod-manager",
+      "description": "Mod: pannello laterale con le mod installate e un pulsante per accenderle o spegnerle",
+      "category": "productivity"
     }
   ]
 }
