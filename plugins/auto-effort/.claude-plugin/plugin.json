@@ -1,7 +1,7 @@
 {
   "name": "auto-effort",
   "displayName": "Auto Effort",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sceglie automaticamente l'effort di ragionamento in base alla complessità della richiesta",
   "author": {
     "name": "Kaitenjo"

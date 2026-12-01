@@ -57,9 +57,9 @@ async function choose($: EngineInterface, text: string): Promise<Choice> {
 }
 
 function show($: EngineInterface, choice: Choice | null, isLocked: boolean, isOn: boolean) {
-  if (!isOn) return $.ui.status('effort: auto off')
+  if (!isOn) return $.ui.status('off')
   if (choice === null) return $.ui.status(undefined)
-  $.ui.status(`effort: ${choice.level} (${isLocked ? 'bloccato' : 'auto'})`)
+  $.ui.status(isLocked ? `${choice.level} · bloccato` : choice.level)
 }
 
 export const register: Register = on => {
