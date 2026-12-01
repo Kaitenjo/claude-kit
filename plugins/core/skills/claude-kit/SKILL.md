@@ -10,7 +10,8 @@ The kit is the `Kaitenjo/claude-kit` repo: a plugin marketplace whose `.claude-p
 ## Where each thing goes
 
 - **Convention or instruction** → a skill. A plugin cannot ship `CLAUDE.md` or `.claude/rules/`: Claude does not load them from a plugin. Conventions for some file types go in `plugins/core/skills/code-conventions/references/<topic>.md`, listed in the table of its `SKILL.md` with the files they apply to. Another topic gets its own skill, with a description saying when to load it.
-- **Skill, agent, hook, command, MCP server, mod** → `plugins/core/` (`skills/<name>/SKILL.md`, `agents/<name>.md`, `hooks/hooks.json`, `commands/`, `.mcp.json`, `themes/`). Reference plugin files from hooks with `${CLAUDE_PLUGIN_ROOT}`.
+- **Mod with a hooks module** (`hooks/hooks.json` with `modules`) → its own plugin `plugins/<mod>/`, listed in `.claude-plugin/marketplace.json`: the engine refuses hooks modules in a plugin named `core`. Example: `plugins/auto-effort/`.
+- **Skill, agent, hook, command, MCP server, theme** → `plugins/core/` (`skills/<name>/SKILL.md`, `agents/<name>.md`, `hooks/hooks.json`, `commands/`, `.mcp.json`, `themes/`). Reference plugin files from hooks with `${CLAUDE_PLUGIN_ROOT}`.
 - **Only for some projects** (one framework, one client) → a new plugin under `plugins/`, listed in `.claude-plugin/marketplace.json`, so it can be enabled per project instead of everywhere.
 - **Belongs to one project only** → leave it in that project's `.claude/`.
 - **Secrets** → never in the repo: use `${ENV_VAR}` references.
