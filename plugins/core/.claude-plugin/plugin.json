@@ -1,0 +1,10 @@
+{
+  "name": "core",
+  "displayName": "Claude Kit Core",
+  "version": "0.1.0",
+  "description": "Skills, agents, hooks and mods used in every project",
+  "author": {
+    "name": "Kaitenjo"
+  },
+  "license": "MIT"
+}

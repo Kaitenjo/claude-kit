@@ -1,0 +1,17 @@
+{
+  "name": "claude-kit",
+  "owner": {
+    "name": "Kaitenjo"
+  },
+  "metadata": {
+    "description": "Personal Claude Code kit: skills, agents, hooks and mods shared across every project and PC"
+  },
+  "plugins": [
+    {
+      "name": "core",
+      "source": "./plugins/core",
+      "description": "Skills, agents, hooks and mods used in every project",
+      "category": "productivity"
+    }
+  ]
+}
