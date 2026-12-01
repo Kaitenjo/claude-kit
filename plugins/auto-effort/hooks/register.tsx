@@ -1,11 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Choice, Level } from '../types'
+import type { Choice, Level, Tagged } from '../types'
 
 const isEnabled = atom({ plugin: 'auto-effort', key: 'isEnabled' } as const, true)
 const lock = atom({ plugin: 'auto-effort', key: 'lock' } as const, null)
 const current = atom({ plugin: 'auto-effort', key: 'current' } as const, null)
+// The level each prompt got, by its text, so its row in the chat can show it.
+const history = atom({ plugin: 'auto-effort', key: 'history' } as const, [])
 
 const LEVELS: readonly Level[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
@@ -63,6 +65,8 @@ export const register: Register = on => {
       name: 'auto-effort',
       description: 'Effort automatico: on | off | status | lock <low|medium|high|xhigh|max> | unlock',
     })
+    // Older versions pinned a status line; take it back.
+    $.ui.status(undefined)
     return next(e)
   })
 
@@ -95,6 +99,8 @@ export const register: Register = on => {
     const locked = await read($, lock)
     const choice: Choice = locked ? { level: locked, reason: 'bloccato manualmente' } : await choose($, e.text)
     await update($, current, () => choice)
+    const tagged: Tagged = { text: e.text, level: choice.level, isLocked: locked !== null }
+    await update($, history, list => [...list.filter(one => one.text !== e.text), tagged].slice(-200))
     return next(e)
   })
 
@@ -105,21 +111,22 @@ export const register: Register = on => {
       e.agentId === undefined && e.effort !== undefined && choice !== null && (await read($, isEnabled))
     return yield* next(isActive && choice ? { ...e, effort: choice.level } : e)
   })
-  // A cell beside the prompt: "effort" dim, the level in white.
-  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
-    const isOn = await read($, isEnabled)
-    const choice = await read($, current)
-    const isLocked = (await read($, lock)) !== null
-    const level = isOn ? (choice?.level ?? null) : 'off'
-    if (level === null || e.props.maxColumns < 12) return next(e)
+  // Under each prompt in the chat: "effort" dim, the level it got in white.
+  on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
+    if (e.props.origin.kind !== 'composer') return next(e)
+    const tagged = (await read($, history)).find(one => one.text === e.props.text)
+    if (tagged === undefined) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return (
-      <Box flexDirection="row">
-        <Text dimColor>effort </Text>
-        <Text color="#ffffff" bold>
-          {level}
-        </Text>
-        {isLocked ? <Text dimColor> 🔒</Text> : null}
+      <Box flexDirection="column">
+        {await next(e)}
+        <Box flexDirection="row">
+          <Text dimColor>effort </Text>
+          <Text color="#ffffff" bold>
+            {tagged.level}
+          </Text>
+          {tagged.isLocked ? <Text dimColor> 🔒</Text> : null}
+        </Box>
       </Box>
     )
   })
