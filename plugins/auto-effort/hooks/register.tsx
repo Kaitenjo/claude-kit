@@ -120,7 +120,7 @@ export const register: Register = on => {
       const choice = await read($, current)
       if (choice !== null) {
         const isLocked = (await read($, lock)) !== null
-        $.ui.log(`${meter(choice.level)} ${choice.level}${isLocked ? ' (bloccato)' : ''}`)
+        $.ui.log(`${choice.level} ${meter(choice.level)}${isLocked ? ' (bloccato)' : ''}`)
       }
     }
     return next(e)
