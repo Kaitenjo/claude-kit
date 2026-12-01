@@ -65,24 +65,14 @@ test('a trivial prompt skips the model and goes low', async ($, on) => {
   expect(asked).toBe(0)
 })
 
-test('the prompt row in the chat shows the level it got', async ($, on) => {
+test('a line above the reply names the level', async ($, on) => {
   harness(on)
+  const logged: string[] = []
+  on('ui.log', (_, e) => (logged.push(e.text), { value: undefined }))
+  on('turn.start', () => ({ turnId: 't' }))
   on('model.classify', () => ({ value: 'multi-step-coding-task' }))
-  const text = 'Implementa il login con OAuth e aggiungi i test di integrazione per il flusso completo'
-  await submit($, text)
-  for (const surface of ['terminal', 'desktop'] as const) {
-    const ui = await $.ui.mount({
-      plugin: 'auto-effort', surface, component: 'UserMessage',
-      props: { text, origin: { kind: 'composer' }, isExpanded: true },
-    })
-    const level = await ui.find({ type: 'Text', text: 'high' })
-    expect(level?.props.color).toBe('#ffffff')
-    await ui.unmount()
-    const other = await $.ui.mount({
-      plugin: 'auto-effort', surface, component: 'UserMessage',
-      props: { text: 'mai inviato', origin: { kind: 'composer' }, isExpanded: true },
-    })
-    expect(await other.find({ type: 'Text', text: 'effort ' })).toBeUndefined()
-    await other.unmount()
-  }
+  await submit($, 'Implementa il login con OAuth e aggiungi i test di integrazione per il flusso completo')
+  await $.turn.start({ turnId: 't', text: '' })
+  await $.turn.start({ turnId: 't2', text: '', agentId: 'sub-1' })
+  expect(logged).toEqual(['effort: high'])
 })
