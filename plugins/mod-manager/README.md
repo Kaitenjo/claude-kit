@@ -1,6 +1,6 @@
 # mod-manager
 
-Pannello laterale con le mod installate (i plugin che hanno un modulo di hook): per ognuna il titolo, la descrizione sotto, a destra lo stato (abilitata o disabilitata) e un pulsante per accenderla o spegnerla. Legge l'elenco con `claude plugin list --json` e cambia lo stato con `claude plugin enable` / `disable`, quindi serve il comando `claude` nel PATH.
+Pannello laterale ("Mods installate") con le mod installate (i plugin che hanno un modulo di hook) e quelle caricate solo per la sessione: per ognuna il titolo, la descrizione sotto, a destra lo stato (abilitata o disabilitata) e un pulsante per accenderla o spegnerla. Legge l'elenco con `claude plugin list --json` e cambia lo stato con `claude plugin enable` / `disable`, quindi serve il comando `claude` nel PATH.
 
 Comando: `/mods` apre il pannello.
 

@@ -61,3 +61,19 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await ui.unmount()
   })
 }
+
+test('mods loaded only for this session are listed without a button', async ($, on) => {
+  host(on)
+  on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({
+    value: { value: [{ name: 'auto-effort', scope: 'session', state: 'enabled' }, { name: 'dev-thing', scope: 'session', state: 'enabled' }], version: 1 },
+  }))
+  await $.command.run({
+    command: 'mods', args: '',
+    origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 },
+  })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: {} as never })
+  expect(await ui.find({ type: 'Text', text: 'dev-thing' })).toBeDefined()
+  expect(await ui.find({ type: 'Button', text: 'Spegni' })).toBeDefined()
+  expect(await ui.find({ key: 'toggle:dev-thing' })).toBeUndefined()
+  await ui.unmount()
+})

@@ -4,11 +4,27 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { ModRow } from '../types'
 
 const PANE = 'mod-manager'
-const TITLE = 'Mod installate'
+const TITLE = 'Mods installate'
 
 const rows = atom({ plugin: 'mod-manager', key: 'rows' } as const, null)
 const busy = atom({ plugin: 'mod-manager', key: 'busy' } as const, null)
 const error = atom({ plugin: 'mod-manager', key: 'error' } as const, null)
+// The plugins as the session loaded them: the source of the mods loaded only
+// for this session (`session` scope), which `claude plugin list` does not know.
+const loaded = atom({ plugin: 'engine', key: 'plugins' } as const, undefined)
+
+async function sessionMods($: EngineInterface, known: readonly ModRow[]): Promise<ModRow[]> {
+  const names = new Set(known.map(mod => mod.id.split('@')[0]))
+  return ((await read($, loaded)) ?? [])
+    .filter(one => one.scope === 'session' && !names.has(one.name))
+    .map(one => ({
+      id: one.name,
+      title: one.name,
+      description: one.state === 'failed' ? 'Caricata solo in questa sessione, con un errore' : 'Caricata solo in questa sessione',
+      isEnabled: one.state !== 'disabled',
+      scope: null,
+    }))
+}
 
 type Listed = {
   id: string
@@ -94,7 +110,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
-    const list = await read($, rows)
+    const installed = await read($, rows)
+    const list = installed === null ? null : [...installed, ...(await sessionMods($, installed))]
     const working = await read($, busy)
     const problem = await read($, error)
 
