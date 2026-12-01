@@ -64,3 +64,25 @@ test('a trivial prompt skips the model and goes low', async ($, on) => {
   expect(sent).toEqual(['low'])
   expect(asked).toBe(0)
 })
+
+test('the cell beside the prompt shows the level', async ($, on) => {
+  harness(on)
+  on('model.classify', () => ({ value: 'multi-step-coding-task' }))
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const before = await $.ui.mount({
+      plugin: 'auto-effort', surface, component: 'BesidePrompt',
+      props: { maxColumns: 40, floatRows: 0, floatColumns: 40, isWorking: false, view: {} },
+    })
+    expect(await before.find({ text: 'effort' })).toBeUndefined()
+    await before.unmount()
+  }
+  await submit($, 'Implementa il login con OAuth e aggiungi i test di integrazione per il flusso completo')
+  const ui = await $.ui.mount({
+    plugin: 'auto-effort', surface: 'desktop', component: 'BesidePrompt',
+    props: { maxColumns: 40, floatRows: 0, floatColumns: 40, isWorking: false, view: {} },
+  })
+  expect((await ui.find({ type: 'Box' }))?.text).toBe('effort high')
+  const level = await ui.find({ type: 'Text', text: 'high' })
+  expect(level?.props.color).toBe('#ffffff')
+  await ui.unmount()
+})

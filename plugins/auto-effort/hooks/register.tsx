@@ -56,11 +56,6 @@ async function choose($: EngineInterface, text: string): Promise<Choice> {
   return guess
 }
 
-function show($: EngineInterface, choice: Choice | null, isLocked: boolean, isOn: boolean) {
-  if (!isOn) return $.ui.status('off')
-  if (choice === null) return $.ui.status(undefined)
-  $.ui.status(isLocked ? `${choice.level} · bloccato` : choice.level)
-}
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -68,7 +63,6 @@ export const register: Register = on => {
       name: 'auto-effort',
       description: 'Effort automatico: on | off | status | lock <low|medium|high|xhigh|max> | unlock',
     })
-    show($, await read($, current), (await read($, lock)) !== null, await read($, isEnabled))
     return next(e)
   })
 
@@ -88,7 +82,6 @@ export const register: Register = on => {
     const on_ = await read($, isEnabled)
     const locked = await read($, lock)
     const cur = await read($, current)
-    show($, cur, locked !== null, on_)
     return {
       text: `Auto-effort: ${on_ ? 'attivo' : 'disattivo'}${locked ? `, bloccato su ${locked}` : ''}. ` +
         `Ultimo: ${cur ? `${cur.level} (${cur.reason})` : 'nessuno'}.`,
@@ -102,7 +95,6 @@ export const register: Register = on => {
     const locked = await read($, lock)
     const choice: Choice = locked ? { level: locked, reason: 'bloccato manualmente' } : await choose($, e.text)
     await update($, current, () => choice)
-    show($, choice, locked !== null, true)
     return next(e)
   })
 
@@ -112,5 +104,23 @@ export const register: Register = on => {
     const isActive =
       e.agentId === undefined && e.effort !== undefined && choice !== null && (await read($, isEnabled))
     return yield* next(isActive && choice ? { ...e, effort: choice.level } : e)
+  })
+  // A cell beside the prompt: "effort" dim, the level in white.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const isOn = await read($, isEnabled)
+    const choice = await read($, current)
+    const isLocked = (await read($, lock)) !== null
+    const level = isOn ? (choice?.level ?? null) : 'off'
+    if (level === null || e.props.maxColumns < 12) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="row">
+        <Text dimColor>effort </Text>
+        <Text color="#ffffff" bold>
+          {level}
+        </Text>
+        {isLocked ? <Text dimColor> 🔒</Text> : null}
+      </Box>
+    )
   })
 }
