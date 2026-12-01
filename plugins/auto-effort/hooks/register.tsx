@@ -10,10 +10,10 @@ const current = atom({ plugin: 'auto-effort', key: 'current' } as const, null)
 
 const LEVELS: readonly Level[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
-// One more bar per level, rising like a signal meter: low ▂, max ▂▃▅▆█.
-const BARS = '▂▃▅▆█'
+// A fixed-width meter, one more filled mark per level: low ▮▯▯▯▯, max ▮▮▮▮▮.
 function meter(level: Level): string {
-  return [...BARS].slice(0, LEVELS.indexOf(level) + 1).join('')
+  const filled = LEVELS.indexOf(level) + 1
+  return '▮'.repeat(filled) + '▯'.repeat(LEVELS.length - filled)
 }
 
 // Labels the small model picks from, each mapped to an effort level.
