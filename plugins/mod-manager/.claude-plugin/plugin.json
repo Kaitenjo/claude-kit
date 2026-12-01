@@ -1,0 +1,11 @@
+{
+  "name": "mod-manager",
+  "displayName": "Mod Manager",
+  "version": "0.1.3",
+  "description": "Pannello laterale con le mod installate, il loro stato e un pulsante per accenderle o spegnerle",
+  "author": {
+    "name": "Kaitenjo"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
