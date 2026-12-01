@@ -117,6 +117,9 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
+        <Box flexDirection="row" justifyContent="flex-end">
+          <Button key="refresh" label="⟳" plain onPress={() => refresh($)} />
+        </Box>
         {problem !== null && <Text color="error">{problem}</Text>}
         {list === null && problem === null && <Text dimColor>Caricamento…</Text>}
         {list !== null && list.length === 0 && <Text dimColor>Nessuna mod installata.</Text>}
@@ -141,7 +144,6 @@ export const register: Register = on => {
             </Box>
           </Box>
         ))}
-        <Button key="refresh" label="Aggiorna" onPress={() => refresh($)} />
       </Box>
     )
   })
