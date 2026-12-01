@@ -74,5 +74,5 @@ test('a line above the reply names the level', async ($, on) => {
   await submit($, 'Implementa il login con OAuth e aggiungi i test di integrazione per il flusso completo')
   await $.turn.start({ turnId: 't', text: '' })
   await $.turn.start({ turnId: 't2', text: '', agentId: 'sub-1' })
-  expect(logged).toEqual(['high'])
+  expect(logged).toEqual(['▂▃▅ high'])
 })

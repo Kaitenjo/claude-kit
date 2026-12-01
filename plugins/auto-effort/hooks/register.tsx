@@ -10,6 +10,12 @@ const current = atom({ plugin: 'auto-effort', key: 'current' } as const, null)
 
 const LEVELS: readonly Level[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
+// One more bar per level, rising like a signal meter: low ▂, max ▂▃▅▆█.
+const BARS = '▂▃▅▆█'
+function meter(level: Level): string {
+  return [...BARS].slice(0, LEVELS.indexOf(level) + 1).join('')
+}
+
 // Labels the small model picks from, each mapped to an effort level.
 const LABELS: Record<string, Level> = {
   'trivial-chat-or-lookup': 'low',
@@ -114,7 +120,7 @@ export const register: Register = on => {
       const choice = await read($, current)
       if (choice !== null) {
         const isLocked = (await read($, lock)) !== null
-        $.ui.log(`${choice.level}${isLocked ? ' (bloccato)' : ''}`)
+        $.ui.log(`${meter(choice.level)} ${choice.level}${isLocked ? ' (bloccato)' : ''}`)
       }
     }
     return next(e)
