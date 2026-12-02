@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, UiPressArgument } from 'claude-code'
 
 import type { ModRow } from '../types'
 
@@ -84,9 +84,14 @@ async function placeKnob($: EngineInterface, id: string, at: number, to: number)
   await update($, busy, () => ({ id, at, isTurningOn: to === SWITCH_STEPS }))
 }
 
-/** Slides the switch's knob one step a frame, from one end to the other. */
-async function slide($: EngineInterface, id: string, from: number, to: number): Promise<void> {
+/**
+ * Moves the switch's knob from one end to the other. On the terminal it steps
+ * a cell a frame; a surface that draws the switch as a picture animates the
+ * slide itself, so it is redrawn once, at the end, and never mid-animation.
+ */
+async function slide($: EngineInterface, id: string, from: number, to: number, isStepped: boolean): Promise<void> {
   const step = Math.sign(to - from)
+  if (!isStepped) return placeKnob($, id, to, to)
   await placeKnob($, id, from, to)
   for (let at = from + step; step !== 0 && at !== to + step; at += step) {
     await $.clock.sleep(FRAME_MS)
@@ -148,22 +153,21 @@ function switchSvg({ isOn, isTurningOn, isFocused }: SwitchLook): string {
 </svg>`
 }
 
-async function toggle($: EngineInterface, mod: ModRow): Promise<void> {
+async function toggle($: EngineInterface, mod: ModRow, isStepped: boolean): Promise<void> {
   if (mod.scope === null || (await read($, busy)) !== null) return
   const from = mod.isEnabled ? SWITCH_STEPS : 0
   const to = SWITCH_STEPS - from
-  await placeKnob($, mod.id, from, to)
   try {
     const verb = mod.isEnabled ? 'disable' : 'enable'
     // The knob slides while the command runs, so the press answers at once.
-    const motion = slide($, mod.id, from, to)
+    const motion = slide($, mod.id, from, to, isStepped)
     const { exitCode, stderr, stdout } = await $.process.run([
       'claude', 'plugin', verb, mod.id, '--scope', mod.scope,
     ])
     await motion
     if (exitCode !== 0) {
       await update($, error, () => (stderr || stdout).trim() || `claude plugin ${verb}: exit ${exitCode}`)
-      await slide($, mod.id, to, from)
+      await slide($, mod.id, to, from, isStepped)
     } else {
       $.ui.toast(`${mod.title} ${mod.isEnabled ? 'spenta' : 'accesa'}`)
     }
@@ -202,10 +206,13 @@ export const register: Register = on => {
      */
     const toggleSwitch = (mod: ModRow, moving: { at: number; isTurningOn: boolean } | undefined) => {
       const label = mod.isEnabled ? 'Spegni' : 'Accendi'
-      // The press does not wait for the command: the switch shows the work
-      // itself, so the surface draws no spinner of its own over it.
-      const onPress = () => {
-        void toggle($, mod)
+      // The press only starts a timer and returns: the work runs outside it,
+      // so the surface draws no spinner of its own over the switch, which
+      // shows the work itself.
+      const onPress = (press: UiPressArgument) => {
+        $.clock.after(0, () => {
+          void toggle($, mod, press.surface === 'terminal')
+        })
       }
       if (e.surface !== 'terminal') {
         const { Svg } = $.ui.resolve(e)

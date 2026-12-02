@@ -20,15 +20,17 @@ function done(stdout: string) {
   return { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
 }
 
-function host(on: On) {
+/** Answers as the host would; with `slow`, enabling or disabling takes 300 ms on it. */
+function host(on: On, slow?: { sleep: (ms: number) => Promise<void> }) {
   const runs: string[][] = []
   let isEnabled = true
-  on('process.run', (_, e) => {
+  on('process.run', async (_, e) => {
     runs.push([...e.argv])
     if (e.argv[2] === 'list') {
       const list = LIST.map(one => (one.id.startsWith('auto-effort') ? { ...one, enabled: isEnabled } : one))
       return { value: done(JSON.stringify(list)) }
     }
+    if (slow !== undefined) await slow.sleep(300)
     isEnabled = e.argv[2] === 'enable'
     return { value: done('') }
   })
@@ -76,8 +78,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
 }
 
 test('on desktop the switch is a picture: teal track when on, grey when off, the knob sliding', async ($, on) => {
-  host(on)
   const clock = mock.clock(on)
+  host(on, clock)
   await $.command.run(RUN)
   const ui = await mountPane($, 'desktop')
   const picture = async () => (await ui.find({ type: 'Svg' }))?.props as { source: string; alt: string }
@@ -85,8 +87,12 @@ test('on desktop the switch is a picture: teal track when on, grey when off, the
   expect((await picture()).source).toContain('fill="#14a39a"')
   expect((await picture()).source).not.toContain('@keyframes')
 
-  const press = ui.press({ key: KEY })
+  let isPressDone = false
+  const press = ui.press({ key: KEY }).then(() => { isPressDone = true })
   await clock.settle()
+  // The press is over while the mod is still turning off: no spinner of the
+  // surface's own stands over the switch.
+  expect(isPressDone).toBe(true)
   expect((await picture()).source).toContain('@keyframes knob')
   expect((await picture()).source).toContain('class="spinner"')
   expect((await picture()).source).toContain('stroke="#14a39a"')
