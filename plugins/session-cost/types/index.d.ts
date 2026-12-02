@@ -1,16 +1,13 @@
 export type Rate = { eur: number; source: 'bce' | 'manuale' | 'predefinito'; day: string }
 
-export type Tokens = { input: number; output: number; cacheRead: number; cacheWrite: number }
-
-/** Where the session stood as a main turn began: its cost, null where unknown, and its tokens. */
-export type TurnMark = { usd: number | null; tokens: number }
-
 declare module 'claude-code' {
   interface PluginState {
     'session-cost': {
-      tokens: Tokens
+      /** What the session has cost so far, in dollars; null until known. */
+      spent: number | null
       rate: Rate
-      turnStart: TurnMark | null
+      /** What the session had cost as the running main turn began; null where unknown. */
+      turnStart: number | null
     }
   }
 }

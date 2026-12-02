@@ -1,21 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Rate, Tokens, TurnMark } from '../types'
+import type { Rate } from '../types'
 
 const RATE_URL = 'https://api.frankfurter.app/latest?from=USD&to=EUR'
 const FALLBACK: Rate = { eur: 0.86, source: 'predefinito', day: '' }
-const NONE: Tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 
-// Every token of the session's turns, the main loop's and its subagents'.
-const tokens = atom({ plugin: 'session-cost', key: 'tokens' } as const, NONE)
+// What the session has cost so far, in dollars as the engine counts it.
+const spent = atom({ plugin: 'session-cost', key: 'spent' } as const, null)
 const rate = atom({ plugin: 'session-cost', key: 'rate' } as const, FALLBACK)
-// Where the session stood as the running main turn began.
+// What the session had cost as the running main turn began.
 const turnStart = atom({ plugin: 'session-cost', key: 'turnStart' } as const, null)
-
-const sum = (t: Tokens): number => t.input + t.output + t.cacheRead + t.cacheWrite
-
-const count = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
 const euro = (usd: number, r: Rate): string => {
   const value = usd * r.eur
@@ -52,49 +47,47 @@ async function refreshRate($: EngineInterface): Promise<void> {
   }
 }
 
-async function sessionUsd($: EngineInterface): Promise<number | null> {
-  return (await $.session.usage()).cost?.usd ?? null
+/** Reads the session's cost and keeps it for the label; null where unknown. */
+async function measure($: EngineInterface): Promise<number | null> {
+  const usd = (await $.session.usage()).cost?.usd ?? null
+  if (usd !== null) await update($, spent, () => usd)
+  return usd
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'session-cost',
-      description: 'Token e costo stimato della sessione | rate <euro per 1 dollaro> | rate auto',
+      description: 'Costo stimato della sessione in euro | rate <euro per 1 dollaro> | rate auto',
     })
-    void refreshRate($)
+    await measure($)
+    refreshRate($).catch(() => undefined)
     return next(e)
   })
 
-  // Every turn's tokens, a subagent's too, add to the session's.
-  on('turn.complete', async ($, e, next) => {
-    const used = e.usage
-    if (used) {
-      await update($, tokens, (t: Tokens) => ({
-        input: t.input + used.input_tokens,
-        output: t.output + used.output_tokens,
-        cacheRead: t.cacheRead + used.cache_read_input_tokens,
-        cacheWrite: t.cacheWrite + used.cache_creation_input_tokens,
-      }))
-    }
-    const answer = await next(e)
-    if (e.agentId !== undefined || e.reason !== 'answer') return answer
-    // Beneath the main loop's answer: what the turn cost, its subagents' work
-    // included.
-    const start = await read($, turnStart)
-    const usd = await sessionUsd($)
-    if (start === null || usd === null || start.usd === null) return answer
-    const spent = sum(await read($, tokens)) - start.tokens
-    return { ...answer, text: `${euro(Math.max(0, usd - start.usd), await read($, rate))} · ${count(spent)} token` }
+  on('session.measure', async ($, e, next) => {
+    if (e.cost) await update($, spent, () => e.cost!.usd)
+    return next(e)
   })
 
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
-      const mark: TurnMark = { usd: await sessionUsd($), tokens: sum(await read($, tokens)) }
-      await update($, turnStart, () => mark)
-      void refreshRate($)
+      const usd = await measure($)
+      await update($, turnStart, () => usd)
+      refreshRate($).catch(() => undefined)
     }
     return next(e)
+  })
+
+  // Beneath the main loop's answer, a line of its own: what the turn cost,
+  // its subagents' work included.
+  on('turn.complete', async ($, e, next) => {
+    const answer = await next(e)
+    if (e.agentId !== undefined || e.reason !== 'answer') return answer
+    const before = await read($, turnStart)
+    const usd = await measure($)
+    if (before !== null && usd !== null) $.ui.log(euro(Math.max(0, usd - before), await read($, rate)))
+    return answer
   })
 
   on('command.run', { command: 'session-cost' }, async ($, e) => {
@@ -113,22 +106,20 @@ export const register: Register = on => {
       const r = await read($, rate)
       return { text: `Cambio: 1 $ = ${r.eur} € (${r.source}).` }
     }
-    const t = await read($, tokens)
-    const usd = await sessionUsd($)
+    const usd = await measure($)
+    await refreshRate($)
     return {
-      text: [
-        `Token della sessione: ${count(sum(t))}`,
-        `(input ${count(t.input)}, output ${count(t.output)}, cache letta ${count(t.cacheRead)}, cache scritta ${count(t.cacheWrite)})`,
-        `Costo stimato: ${usd === null ? 'non disponibile' : euro(usd, await read($, rate))}, a prezzi API, non un addebito.`,
-      ].join('\n'),
+      text: usd === null
+        ? 'Costo della sessione non disponibile.'
+        : `Costo stimato della sessione: ${euro(usd, await read($, rate))}, a prezzi API, non un addebito.`,
     }
   })
 
-  // Beneath the prompt: the session's tokens so far.
+  // Beneath the prompt: what the session has cost so far.
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    const total = sum(await read($, tokens))
-    if (total === 0) return next(e)
-    const modes = [...e.props.modes, `${count(total)} token`]
+    const usd = await read($, spent)
+    if (usd === null) return next(e)
+    const modes = [...e.props.modes, euro(usd, await read($, rate))]
     // The desktop app draws no label added to the list: it is drawn here,
     // with the other labels, as the terminal joins them.
     if (e.surface === 'desktop' || e.surface === 'vscode') {

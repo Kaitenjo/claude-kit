@@ -28,7 +28,7 @@
     {
       "name": "session-cost",
       "source": "./plugins/session-cost",
-      "description": "Mod: token spesi nella sessione sotto il prompt, e il costo in euro di ogni risposta",
+      "description": "Mod: costo in euro della sessione sotto il prompt, e di ogni risposta sotto di essa",
       "category": "productivity"
     }
   ]
