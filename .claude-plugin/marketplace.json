@@ -30,6 +30,12 @@
       "source": "./plugins/session-cost",
       "description": "Mod: costo in euro della sessione sotto il prompt, e di ogni risposta sotto di essa",
       "category": "productivity"
+    },
+    {
+      "name": "crimson-sigil",
+      "source": "./plugins/crimson-sigil",
+      "description": "Tema: rosso e nero, rete cyber sigilism animata sullo sfondo, pannelli in vetro scuro",
+      "category": "productivity"
     }
   ]
 }
