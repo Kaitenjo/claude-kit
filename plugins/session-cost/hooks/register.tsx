@@ -25,12 +25,7 @@ function dayOf(ms: number): string {
 }
 
 async function refreshRate($: EngineInterface): Promise<void> {
-  const manual = await $.store.get('manualRate')
   const today = dayOf(await $.clock.now())
-  if (typeof manual === 'number') {
-    await update($, rate, (): Rate => ({ eur: manual, source: 'manuale', day: today }))
-    return
-  }
   const saved = (await $.store.get('rate')) as Rate | undefined
   if (saved) await update($, rate, () => saved)
   if (saved?.day === today) return
@@ -56,10 +51,6 @@ async function measure($: EngineInterface): Promise<number | null> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({
-      name: 'session-cost',
-      description: 'Costo stimato della sessione in euro | rate <euro per 1 dollaro> | rate auto',
-    })
     await measure($)
     refreshRate($).catch(() => undefined)
     return next(e)
@@ -88,31 +79,6 @@ export const register: Register = on => {
     const usd = await measure($)
     if (before !== null && usd !== null) $.ui.log(euro(Math.max(0, usd - before), await read($, rate)))
     return answer
-  })
-
-  on('command.run', { command: 'session-cost' }, async ($, e) => {
-    const [verb, arg] = e.args.trim().toLowerCase().split(/\s+/)
-    // `cambio` is the name it had before.
-    if (verb === 'rate' || verb === 'cambio') {
-      if (arg === 'auto') {
-        await $.store.delete('manualRate')
-        await $.store.delete('rate')
-      } else {
-        const value = Number((arg ?? '').replace(',', '.'))
-        if (!(value > 0)) return { text: 'Uso: /session-cost rate <euro per 1 dollaro> | /session-cost rate auto' }
-        await $.store.set('manualRate', value)
-      }
-      await refreshRate($)
-      const r = await read($, rate)
-      return { text: `Cambio: 1 $ = ${r.eur} € (${r.source}).` }
-    }
-    const usd = await measure($)
-    await refreshRate($)
-    return {
-      text: usd === null
-        ? 'Costo della sessione non disponibile.'
-        : `Costo stimato della sessione: ${euro(usd, await read($, rate))}, a prezzi API, non un addebito.`,
-    }
   })
 
   // Beneath the prompt: what the session has cost so far.

@@ -1,4 +1,4 @@
-export type Rate = { eur: number; source: 'bce' | 'manuale' | 'predefinito'; day: string }
+export type Rate = { eur: number; source: 'bce' | 'predefinito'; day: string }
 
 declare module 'claude-code' {
   interface PluginState {

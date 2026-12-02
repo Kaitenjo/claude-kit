@@ -7,13 +7,11 @@ function host(on: On) {
   const session = { usd: 0 }
   const store = new Map<string, unknown>()
   const logged: string[] = []
-  on('command.register', () => ({ value: { command: 'session-cost' } }))
   on('session.usage', () => ({
     value: { startedAt: 0, context: { window: 200000 }, rateLimits: [], cost: { usd: session.usd } },
   }))
   on('store.get', (_, e) => ({ value: store.get(e.key) }))
   on('store.set', (_, e) => (store.set(e.key, e.value), { value: { isSet: true, version: 1 } }))
-  on('store.delete', (_, e) => (store.delete(e.key), { value: undefined }))
   on('clock.now', () => ({ value: 0 }))
   on('http.fetch', () => ({
     value: { status: 200, ok: true, headers: {}, text: '{"rates":{"EUR":0.5}}' },
@@ -75,18 +73,3 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect(await footer($, surface)).toBe('focus & € 1,50')
   })
 }
-
-test('/session-cost tells the cost; rate sets the exchange, auto takes the day\'s', async ($, on) => {
-  const { session } = host(on)
-  session.usd = 2
-  await start($)
-  const run = (args: string) =>
-    $.command.run({
-      command: 'session-cost', args,
-      origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 },
-    })
-  expect((await run('')).text).toBe('Costo stimato della sessione: € 1,00, a prezzi API, non un addebito.')
-  expect((await run('rate 0,92')).text).toBe('Cambio: 1 $ = 0.92 € (manuale).')
-  expect((await run('rate auto')).text).toBe('Cambio: 1 $ = 0.5 € (bce).')
-  expect((await run('rate zero')).text).toContain('Uso: /session-cost rate')
-})

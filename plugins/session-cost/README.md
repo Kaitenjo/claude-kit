@@ -7,11 +7,7 @@ Quanto hai speso, in euro:
 
 È una stima a prezzi API, non un addebito.
 
-Comandi:
-
-- `/session-cost`: il costo stimato della sessione.
-- `/session-cost rate <valore>`: fissa a mano gli euro per 1 dollaro (es. `/session-cost rate 0,92`).
-- `/session-cost rate auto`: torna al cambio del giorno, preso dalla BCE tramite `api.frankfurter.app` (se non è raggiungibile resta l'ultimo salvato, o 0,86).
+Il cambio dollaro/euro è quello del giorno, preso dalla BCE tramite `api.frankfurter.app`; se non è raggiungibile resta l'ultimo salvato, o 0,86.
 
 ## Installazione
 
