@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 const LIST = [
@@ -48,12 +49,19 @@ const RUN = {
 } as const
 const KEY = 'toggle:auto-effort@claude-kit'
 
+/** Mounts the pane once the mods have been read, drawn with them. */
+async function mountPane($: Engine, surface: 'terminal' | 'desktop') {
+  const ui = await $.ui.mount({ ...PANE, surface, props: {} as never })
+  await ui.redraw()
+  return ui
+}
+
 for (const surface of ['terminal', 'desktop'] as const) {
   test(`lists only the mods, and toggles one with its switch (${surface})`, async ($, on) => {
     const runs = host(on)
     const clock = mock.clock(on)
     await $.command.run(RUN)
-    const ui = await $.ui.mount({ ...PANE, surface, props: {} as never })
+    const ui = await mountPane($, surface)
     expect(await ui.find({ type: 'Text', text: 'Auto Effort' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: 'core' })).toBeUndefined()
     expect((await ui.find({ key: KEY }))?.props.label).toBe('Spegni')
@@ -71,7 +79,7 @@ test('on desktop the switch is a picture: teal track when on, grey when off, the
   host(on)
   const clock = mock.clock(on)
   await $.command.run(RUN)
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: {} as never })
+  const ui = await mountPane($, 'desktop')
   const picture = async () => (await ui.find({ type: 'Svg' }))?.props as { source: string; alt: string }
   expect((await picture()).alt).toBe('Accesa')
   expect((await picture()).source).toContain('fill="#14a39a"')
@@ -80,6 +88,8 @@ test('on desktop the switch is a picture: teal track when on, grey when off, the
   const press = ui.press({ key: KEY })
   await clock.settle()
   expect((await picture()).source).toContain('@keyframes knob')
+  expect((await picture()).source).toContain('class="spinner"')
+  expect((await picture()).source).toContain('stroke="#14a39a"')
   await clock.advance(1000)
   await press
   expect((await picture()).alt).toBe('Spenta')
@@ -88,11 +98,25 @@ test('on desktop the switch is a picture: teal track when on, grey when off, the
   await ui.unmount()
 })
 
+test('the switch that holds the keyboard focus draws its track a shade darker', async ($, on) => {
+  host(on)
+  // Stands for the surface: the ring lands where it was asked.
+  on('ui.focus', { plugin: '*' }, () => ({}))
+  await $.command.run(RUN)
+  const ui = await mountPane($, 'desktop')
+  const picture = async () => (await ui.find({ type: 'Svg' }))?.props as { source: string }
+  expect((await picture()).source).toContain('fill="#14a39a"')
+  expect(await $.ui.focus({ component: 'Pane', requestId: PANE.requestId, plugin: 'mod-manager', element: KEY, origin: { kind: 'person' } })).toEqual({})
+  await ui.redraw()
+  expect((await picture()).source).toContain('fill="#0c766e"')
+  await ui.unmount()
+})
+
 test('on the terminal the switch is a colored pill whose knob slides a cell a frame', async ($, on) => {
   host(on)
   const clock = mock.clock(on)
   await $.command.run(RUN)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: {} as never })
+  const ui = await mountPane($, 'terminal')
   const knobAt = async () => {
     const drawn = await ui.find({ key: KEY })
     return (drawn?.text ?? '').indexOf('⬤') - 2
@@ -119,7 +143,7 @@ test('mods loaded only for this session are listed without a switch', async ($, 
     value: { value: [{ name: 'auto-effort', scope: 'session', state: 'enabled' }, { name: 'dev-thing', scope: 'session', state: 'enabled' }], version: 1 },
   }))
   await $.command.run(RUN)
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: {} as never })
+  const ui = await mountPane($, 'desktop')
   expect(await ui.find({ type: 'Text', text: 'dev-thing' })).toBeDefined()
   expect((await ui.find({ key: KEY }))?.props.label).toBe('Spegni')
   expect(await ui.find({ key: 'toggle:dev-thing' })).toBeUndefined()

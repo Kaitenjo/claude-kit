@@ -19,6 +19,8 @@ declare module 'claude-code' {
        */
       busy: { id: string; at: number; isTurningOn: boolean } | null
       error: string | null
+      /** The key of the pane's element that holds the keyboard focus. */
+      focused: string | null
     }
   }
 }

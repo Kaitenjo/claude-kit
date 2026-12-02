@@ -9,6 +9,8 @@ const TITLE = 'Mods installate'
 const rows = atom({ plugin: 'mod-manager', key: 'rows' } as const, null)
 const busy = atom({ plugin: 'mod-manager', key: 'busy' } as const, null)
 const error = atom({ plugin: 'mod-manager', key: 'error' } as const, null)
+// The key of the element in the pane that holds the keyboard focus.
+const focused = atom({ plugin: 'mod-manager', key: 'focused' } as const, null)
 const SWITCH_STEPS = 3
 const FRAME_MS = 45
 // The plugins as the session loaded them: the source of the mods loaded only
@@ -94,32 +96,54 @@ async function slide($: EngineInterface, id: string, from: number, to: number): 
 
 const TRACK_ON = '#14a39a'
 const TRACK_OFF = '#cfd2d6'
+// The same tracks a shade darker, while the switch holds the keyboard focus.
+const TRACK_ON_FOCUSED = '#0c766e'
+const TRACK_OFF_FOCUSED = '#a3a8ae'
 // A darker grey on the terminal, where the background is usually dark.
 const TERMINAL_TRACK_OFF = '#5a5f66'
 const SWITCH_MS = 220
 
+type SwitchLook = {
+  isOn: boolean
+  /** Set while it turns: plays the slide towards that end, then spins. */
+  isTurningOn?: boolean
+  isFocused: boolean
+}
+
 /**
- * The switch as a picture: a rounded track and a white knob. `isTurningOn`
- * set plays the slide towards that end once, track color included.
+ * The switch as a picture: a rounded track and a white knob. While it turns,
+ * the knob slides across once and then a teal arc spins inside it until the
+ * mod has changed.
  */
-function switchSvg(isOn: boolean, isTurningOn?: boolean): string {
+function switchSvg({ isOn, isTurningOn, isFocused }: SwitchLook): string {
   const left = 10
   const right = 26
   const moving = isTurningOn !== undefined
   const end = moving ? isTurningOn : isOn
+  const on = isFocused ? TRACK_ON_FOCUSED : TRACK_ON
+  const off = isFocused ? TRACK_OFF_FOCUSED : TRACK_OFF
+  const x = end ? right : left
   const style = moving
     ? `<style>
   @keyframes knob { from { transform: translateX(${end ? left - right : right - left}px) } to { transform: translateX(0) } }
-  @keyframes track { from { fill: ${end ? TRACK_OFF : TRACK_ON} } to { fill: ${end ? TRACK_ON : TRACK_OFF} } }
+  @keyframes track { from { fill: ${end ? off : on} } to { fill: ${end ? on : off} } }
+  @keyframes appear { from { opacity: 0 } to { opacity: 1 } }
+  @keyframes spin { to { transform: rotate(360deg) } }
   .knob { animation: knob ${SWITCH_MS}ms cubic-bezier(.4,0,.2,1) both }
   .track { animation: track ${SWITCH_MS}ms ease both }
+  .spinner { opacity: 0; animation: appear 150ms ease ${SWITCH_MS}ms forwards }
+  .arc { transform-origin: ${x}px 10px; animation: spin 700ms linear infinite }
 </style>`
     : ''
+  const spinner = moving
+    ? `<g class="spinner"><circle class="arc" cx="${x}" cy="10" r="4.5" fill="none" stroke="${on}" stroke-width="2" stroke-linecap="round" stroke-dasharray="19 9.3"/></g>`
+    : ''
   return `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="20" viewBox="0 0 36 20">${style}
-  <rect class="track" x="0" y="0" width="36" height="20" rx="10" fill="${end ? TRACK_ON : TRACK_OFF}"/>
+  <rect class="track" x="0" y="0" width="36" height="20" rx="10" fill="${end ? on : off}"/>
   <g class="knob">
-    <circle cx="${end ? right : left}" cy="10.6" r="8" fill="#000" opacity=".18"/>
-    <circle cx="${end ? right : left}" cy="10" r="8" fill="#fff"/>
+    <circle cx="${x}" cy="10.6" r="8" fill="#000" opacity=".18"/>
+    <circle cx="${x}" cy="10" r="8" fill="#fff"/>
+    ${spinner}
   </g>
 </svg>`
 }
@@ -162,6 +186,12 @@ export const register: Register = on => {
     return { text: 'Pannello delle mod aperto.' }
   })
 
+  on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
+    const moved = await next(e)
+    if (moved.deny === undefined) await update($, focused, () => e.element ?? null)
+    return moved
+  }).catch(($, e, next) => next(e))
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
 
@@ -172,20 +202,24 @@ export const register: Register = on => {
      */
     const toggleSwitch = (mod: ModRow, moving: { at: number; isTurningOn: boolean } | undefined) => {
       const label = mod.isEnabled ? 'Spegni' : 'Accendi'
-      const onPress = () => toggle($, mod)
+      // The press does not wait for the command: the switch shows the work
+      // itself, so the surface draws no spinner of its own over it.
+      const onPress = () => {
+        void toggle($, mod)
+      }
       if (e.surface !== 'terminal') {
         const { Svg } = $.ui.resolve(e)
         return (
           <Box key={`switch:${mod.id}`} position="relative">
             <Svg
-              source={switchSvg(mod.isEnabled, moving?.isTurningOn)}
+              source={switchSvg({ isOn: mod.isEnabled, isTurningOn: moving?.isTurningOn, isFocused: focus === `toggle:${mod.id}` })}
               alt={mod.isEnabled ? 'Accesa' : 'Spenta'}
               width={36}
               height={20}
             />
             <Box position="absolute" top={0} left={0} right={0} bottom={0}>
               <Button key={`toggle:${mod.id}`} label={label} plain onPress={onPress}>
-                <Text color="transparent">{'\u2800\u2800\u2800'}</Text>
+                {'      '}
               </Button>
             </Box>
           </Box>
@@ -208,6 +242,7 @@ export const register: Register = on => {
     const installed = await read($, rows)
     const list = installed === null ? null : [...installed, ...(await sessionMods($, installed))]
     const working = await read($, busy)
+    const focus = await read($, focused)
     const problem = await read($, error)
 
     return (
