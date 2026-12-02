@@ -109,6 +109,8 @@ test('on desktop the knob spins in place while the mod turns, then slides, then 
   // The press is over at once: no spinner of the surface's own over the switch.
   expect(isPressDone).toBe(true)
   await press
+  // The session's timer takes the press up within 50 ms.
+  await clock.advance(50)
 
   // While the command runs: the spinner, the knob still where it was.
   expect((await picture()).alt).toBe('Accesa')
@@ -144,11 +146,12 @@ test('on the terminal a spinner stands in for the knob while the mod turns, then
   const press = ui.press({ key: KEY })
   await clock.settle()
   await press
+  await clock.advance(50)
   expect(await drawn()).toBe('▐    ⠋ ▌')
   await clock.advance(80)
   expect(await drawn()).toBe('▐    ⠙ ▌')
 
-  // The command ends at 300 ms; the spinner's next frame, at 320, sees it.
+  // The command ends at 350 ms; the spinner's next frame, at 370, sees it.
   await clock.advance(240)
   const frames: string[] = []
   for (let i = 0; i < 3; i++) {

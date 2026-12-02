@@ -1,7 +1,7 @@
 {
   "name": "mod-manager",
   "displayName": "Mod Manager",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Pannello laterale con le mod installate, il loro stato e uno switch animato per accenderle o spegnerle",
   "author": {
     "name": "Kaitenjo"

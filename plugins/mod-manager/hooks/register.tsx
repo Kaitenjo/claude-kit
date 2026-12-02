@@ -15,6 +15,14 @@ const focused = atom({ plugin: 'mod-manager', key: 'focused' } as const, null)
 let focusedAt = 0
 const CLICK_FOCUS_MS = 400
 
+// Presses waiting to be acted on. A press only adds to it and returns: the
+// work runs from a timer the session started, never from within the press,
+// so the surface does not hold the switch pressed, spinning over it, until
+// the mod has turned.
+type Pending = { mod: ModRow; isStepped: boolean; isClick: boolean }
+let pending: Pending[] = []
+const QUEUE_MS = 50
+
 // The terminal's knob: cells it moves across, and how fast.
 const SWITCH_STEPS = 3
 const FRAME_MS = 45
@@ -129,6 +137,25 @@ function switchSvg({ isOn, motion, isFocused, isLocked }: SwitchLook): string {
 </svg>`
 }
 
+let isServing = false
+
+/** Starts, once per load, the timer that acts on the presses waiting. */
+function serve($: EngineInterface): void {
+  if (isServing) return
+  isServing = true
+  $.clock.every(QUEUE_MS, () => {
+    const presses = pending
+    if (presses.length === 0) return
+    pending = []
+    for (const press of presses) {
+      // A click focuses the switch and presses it at once: it is the
+      // keyboard's focus alone that darkens the track.
+      if (press.isClick) void update($, focused, () => null)
+      void toggle($, press.mod, press.isStepped)
+    }
+  })
+}
+
 async function turn($: EngineInterface, next: Turning): Promise<void> {
   await update($, busy, () => next)
 }
@@ -188,10 +215,12 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'mods', description: 'Mostra le mod installate in un pannello laterale' })
     void refresh($)
+    serve($)
     return next(e)
   })
 
   on('command.run', { command: 'mods' }, async $ => {
+    serve($)
     void refresh($)
     await $.ui.open({ id: PANE, title: TITLE })
     return { text: 'Pannello delle mod aperto.' }
@@ -226,15 +255,8 @@ export const register: Register = on => {
       const isOn = turning === undefined || turning.phase === 'spin' ? mod.isEnabled : turning.isTurningOn
       const motion = turning?.phase === 'spin' ? 'spin' : turning?.phase === 'slide' ? 'slide' : undefined
       const label = mod.isEnabled ? 'Spegni' : 'Accendi'
-      // The press only starts a timer and returns: the work runs outside it,
-      // so the surface draws no spinner of its own over the switch.
       const onPress = (press: UiPressArgument) => {
-        // A click focuses the switch and presses it at once: it is the
-        // keyboard's focus alone that darkens the track.
-        if (Date.now() - focusedAt < CLICK_FOCUS_MS) void update($, focused, () => null)
-        $.clock.after(0, () => {
-          void toggle($, mod, press.surface === 'terminal')
-        })
+        pending.push({ mod, isStepped: press.surface === 'terminal', isClick: Date.now() - focusedAt < CLICK_FOCUS_MS })
       }
       if (e.surface !== 'terminal') {
         const { Svg } = $.ui.resolve(e)
