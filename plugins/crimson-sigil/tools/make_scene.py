@@ -153,10 +153,10 @@ while len(stars) < 11:
 import tribal
 orn = []
 placed_orn = []
-for seed, size, variant in [(5, 1.05, 'wings'), (33, 0.95, 'horns')]:
+for seed, size, variant, (x_lo, x_hi) in [(5, 1.05, 'wings', (1150, 1460)), (33, 0.95, 'horns', (140, 450))]:
     for _ in range(400):
-        x, y = rnd.uniform(140, W - 140), rnd.uniform(110, H - 110)
-        if all(math.hypot(x - a, y - b) > 650 for a, b in placed_orn) and all(math.hypot(x - a, y - b) > 150 for a, b, _, _ in stars):
+        x, y = rnd.uniform(x_lo, x_hi), rnd.uniform(150, H * 0.6)
+        if all(math.hypot(x - a, y - b) > 150 for a, b, _, _ in stars):
             break
     placed_orn.append((x, y))
     piece = tribal.ornament(seed, 1.0, variant)
@@ -178,6 +178,7 @@ scene = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preser
 <defs>
 <radialGradient id="haze" cx=".5" cy=".5" r=".75"><stop offset="0" stop-color="#1c0003"/><stop offset="1" stop-color="#050202"/></radialGradient>
 <radialGradient id="starfill"><stop offset="0" stop-color="#ff7a7e"/><stop offset=".3" stop-color="#e8141f"/><stop offset="1" stop-color="#9e0b15"/></radialGradient>
+<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset=".74" stop-color="#14080a" stop-opacity="0"/><stop offset=".9" stop-color="#14080a"/></linearGradient>
 <filter id="blur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="6"/></filter>
 </defs>
 <rect width="{W}" height="{H}" fill="url(#haze)"/>
@@ -185,6 +186,8 @@ scene = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preser
 <use href="#ink" class="glow" filter="url(#blur)"/>
 <path class="orn" d="{orn_d}"/>
 <g id="stars">{star_svg}</g>
+<!-- the scene fades into the bar under the prompt, which the app paints solid -->
+<rect width="{W}" height="{H}" fill="url(#floor)"/>
 
 </svg>'''
 open('scene.svg', 'w').write(scene)
