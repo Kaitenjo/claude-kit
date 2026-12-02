@@ -16,51 +16,111 @@ function meter(level: Level): string {
   return '▮'.repeat(filled) + '▯'.repeat(LEVELS.length - filled)
 }
 
-// Labels the small model picks from, each mapped to an effort level.
-const LABELS: Record<string, Level> = {
-  'trivial-chat-or-lookup': 'low',
-  'simple-single-step-task': 'medium',
-  'multi-step-coding-task': 'high',
-  'complex-design-or-hard-debugging': 'xhigh',
-}
-
-// Explicit requests from the person win over any classification.
+// Explicit requests from the person win over any judgement.
 const EXPLICIT: readonly [RegExp, Level][] = [
   [/\b(ultrathink|pensa (molto )?a fondo|ragiona a fondo|think (really )?hard|massimo sforzo|max effort)\b/i, 'max'],
   [/\b(veloce|rapido|al volo|quick(ly)?|fast|brevemente|in breve)\b/i, 'low'],
 ]
 
-const HARD = /\b(architettur\w*|architecture|refactor\w*|migra\w*|race condition|deadlock|memory leak|concorrenz\w*|concurrency|security|sicurezza|audit|ottimizz\w*|optimi[sz]\w*|performance|algoritm\w*|algorithm|debug\w*|perch[eé] non funziona|doesn'?t work|design|progetta\w*)\b/i
-const BUILD = /\b(crea\w*|create|implementa\w*|implement\w*|costruisci|build|aggiungi|add|scrivi|write|modifica|change|fix|correggi|sistema|test\w*|mod|plugin|feature|funzionalit\w*)\b/i
-const TRIVIAL = /^(ciao|grazie|ok|hi|hello|thanks|s[iì]|no|perfetto|great)\b|^(cos'?[eè]|what is|che ore|quanto fa)\b/i
+// "Extra high", "x-high" and "xhigh" all read as xhigh.
+function asLevel(v: unknown): Level | undefined {
+  if (typeof v !== 'string') return undefined
+  const t = v.toLowerCase().replace(/[^a-z]/g, '')
+  const level = t === 'extrahigh' ? 'xhigh' : t
+  return (LEVELS as readonly string[]).includes(level) ? (level as Level) : undefined
+}
 
-function heuristic(text: string): Choice {
-  const t = text.trim()
-  const lines = t.split('\n').length
-  if (TRIVIAL.test(t) && t.length < 80) return { level: 'low', reason: 'richiesta banale' }
-  if (HARD.test(t) && (t.length > 200 || lines > 4)) return { level: 'xhigh', reason: 'compito complesso e dettagliato' }
-  if (HARD.test(t)) return { level: 'high', reason: 'debug/architettura' }
-  if (BUILD.test(t)) return { level: t.length > 400 ? 'high' : 'medium', reason: 'compito di implementazione' }
-  if (t.length < 60) return { level: 'low', reason: 'domanda breve' }
-  return { level: 'medium', reason: 'predefinito' }
+// One short plain line: no dashes, no quotes around it.
+function cleanReason(raw: string): string {
+  return raw
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^["'`\s]+|["'`\s.]+$/g, '')
+    .slice(0, 90)
+}
+
+/**
+ * The judge's brief: four questions asked in order, stopping at the first
+ * yes. Effort is how much time, reading and checking a turn gets, not how
+ * smart Claude is.
+ */
+function judgePrompt(text: string, lastReply: string): string {
+  return `You pick the effort level an AI assistant (Claude) should use for one prompt. Effort sets how much time, reading and checking Claude spends, and how many decisions it makes alone. It is not how smart Claude is.
+
+Ask these four questions in this order and stop at the first yes:
+
+1. Will the person go back and forth with Claude on this, or is it a simple task? Then low.
+   Examples: brainstorming options, quick rewrites (friendlier, shorter), sorting or tagging items, short summaries, rough first drafts or outlines, small tweaks to something already made, simple questions.
+2. Would a hidden mistake cost money, a client, trust or a wrong decision? Then high.
+   Examples: checking numbers across sources, open-ended analysis with no set path (why did churn go up), reviewing a contract for risk, fact-checking, going through long documents, verifying and testing work made at a lower level, building or fixing a skill.
+3. Is the person handing off a long, hard and critical job and walking away, with no time to answer questions? All three must be true. Then xhigh.
+   Examples: a full research report from a year of calls and tickets, reviewing a 50 page agreement before signing, an investor pitch deck as the best one shot. Answer max only when the prompt asks for the deepest possible work and says it is critical; otherwise xhigh.
+4. Everything else is medium: everyday writing, repurposing content, meeting summaries with decisions and next steps, standard reports in a set format, quick research before a call. If you are not sure, medium.
+
+A task being long does not make it high. Rule-following work stays low or medium.
+A prompt that has Claude change code, files, data or a database, or run a job of many steps, is never low.
+If the prompt only approves, answers a question, or says to go on with earlier work (yes, go, ok, do it, option 2), judge the work it starts: read Claude's last reply to see what that work is.
+
+Claude's last reply (first 1200 characters, for context):
+<reply>
+${lastReply || '(none, this is the first prompt)'}
+</reply>
+
+The new prompt:
+<prompt>
+${text}
+</prompt>
+
+Write the "why" in Italian, in plain everyday words, addressing nobody, with no dashes. Keep the "level" value exactly one of the English keys below.
+
+Reply with JSON only: {"level": "low|medium|high|xhigh|max", "why": "il motivo in italiano, sotto le 12 parole"}`
+}
+
+function parseJudgement(text: string): Choice | undefined {
+  const found = /\{[\s\S]*\}/.exec(text)
+  if (!found) return undefined
+  try {
+    const json = JSON.parse(found[0]) as { level?: unknown; why?: unknown }
+    const level = asLevel(json.level)
+    if (level === undefined) return undefined
+    const why = typeof json.why === 'string' ? cleanReason(json.why) : ''
+    return { level, reason: why || 'valutato' }
+  } catch {
+    return undefined
+  }
+}
+
+async function lastReply($: EngineInterface): Promise<string> {
+  const messages = await $.session.messages()
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const one = messages[i]!
+    if (one.role === 'assistant' && one.text.trim() !== '') return one.text.slice(0, 1200)
+  }
+  return ''
 }
 
 async function choose($: EngineInterface, text: string): Promise<Choice> {
   for (const [re, level] of EXPLICIT) {
     if (re.test(text)) return { level, reason: 'richiesto esplicitamente' }
   }
-  const guess = heuristic(text)
-  // Clear-cut cases skip the model call.
-  if (guess.reason === 'richiesta banale' || guess.level === 'xhigh') return guess
   try {
-    const label = await $.model.classify(text.slice(0, 4000), Object.keys(LABELS))
-    if (label !== undefined && LABELS[label] !== undefined) {
-      return { level: LABELS[label], reason: `classificato: ${label}` }
+    const reply = await lastReply($).catch(() => '')
+    const answer = await $.model.complete({
+      model: 'claude-sonnet-5-5',
+      prompt: judgePrompt(text.slice(0, 4000), reply),
+      maxTokens: 120,
+      effort: 'low',
+    })
+    if (answer.isAnswered) {
+      const judged = parseJudgement(answer.text)
+      if (judged !== undefined) return judged
     }
   } catch {
-    // fall back to the heuristic
+    // Falls back to the default below.
   }
-  return guess
+  // No judgement: medium, the brief's own answer when unsure.
+  return { level: 'medium', reason: 'predefinito' }
 }
 
 
