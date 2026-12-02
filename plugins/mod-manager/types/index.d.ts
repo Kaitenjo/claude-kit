@@ -9,16 +9,25 @@ export type ModRow = {
   scope: 'user' | 'project' | 'local' | null
 }
 
+/** A switch turning a mod on or off. */
+export type Turning = {
+  id: string
+  /** The end it heads for. */
+  isTurningOn: boolean
+  /** `spin` while the command runs, `slide` once it is done, then `settled`. */
+  phase: 'spin' | 'slide' | 'settled'
+  /** Where the terminal's knob stands: 0 off … 3 on. */
+  at: number
+  /** The terminal spinner's frame. */
+  frame: number
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'mod-manager': {
       rows: ModRow[] | null
-      /**
-       * The mod whose switch is turning: where its knob stands (0 off … 3 on)
-       * and which end it is heading for; `isSettled` once it got there and the
-       * list is being read again.
-       */
-      busy: { id: string; at: number; isTurningOn: boolean; isSettled: boolean } | null
+      /** The mod whose switch is turning, and how far it got. */
+      busy: Turning | null
       error: string | null
       /** The key of the pane's element that holds the keyboard focus. */
       focused: string | null
