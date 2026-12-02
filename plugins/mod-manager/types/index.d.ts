@@ -14,7 +14,7 @@ declare module 'claude-code' {
     'mod-manager': {
       rows: ModRow[] | null
       /**
-       * The mod whose switch is turning: where its knob stands (0 off … 4 on)
+       * The mod whose switch is turning: where its knob stands (0 off … 3 on)
        * and which end it is heading for.
        */
       busy: { id: string; at: number; isTurningOn: boolean } | null

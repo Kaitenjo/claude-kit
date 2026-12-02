@@ -9,7 +9,7 @@ const TITLE = 'Mods installate'
 const rows = atom({ plugin: 'mod-manager', key: 'rows' } as const, null)
 const busy = atom({ plugin: 'mod-manager', key: 'busy' } as const, null)
 const error = atom({ plugin: 'mod-manager', key: 'error' } as const, null)
-const SWITCH_STEPS = 4
+const SWITCH_STEPS = 3
 const FRAME_MS = 45
 // The plugins as the session loaded them: the source of the mods loaded only
 // for this session (`session` scope), which `claude plugin list` does not know.
@@ -94,6 +94,8 @@ async function slide($: EngineInterface, id: string, from: number, to: number): 
 
 const TRACK_ON = '#14a39a'
 const TRACK_OFF = '#cfd2d6'
+// A darker grey on the terminal, where the background is usually dark.
+const TERMINAL_TRACK_OFF = '#5a5f66'
 const SWITCH_MS = 220
 
 /**
@@ -166,7 +168,7 @@ export const register: Register = on => {
     /**
      * A switch, pressed anywhere on it. Where the surface draws pictures it is
      * a rounded track with a white knob that slides across; the terminal draws
-     * it in characters, the knob moving a cell a frame.
+     * the same pill in colored cells, the knob moving a cell a frame.
      */
     const toggleSwitch = (mod: ModRow, moving: { at: number; isTurningOn: boolean } | undefined) => {
       const label = mod.isEnabled ? 'Spegni' : 'Accendi'
@@ -189,13 +191,17 @@ export const register: Register = on => {
           </Box>
         )
       }
+      // The terminal's pill: half blocks for its ends, the track filled
+      // between them, and a large white knob that moves a cell a frame.
       const at = moving?.at ?? (mod.isEnabled ? SWITCH_STEPS : 0)
-      const isLit = at * 2 >= SWITCH_STEPS
+      const track = at * 2 >= SWITCH_STEPS ? TRACK_ON : TERMINAL_TRACK_OFF
       return (
         <Button key={`toggle:${mod.id}`} label={label} plain onPress={onPress}>
-          {at > 0 && <Text color={isLit ? 'success' : undefined} dimColor={!isLit}>{'━'.repeat(at)}</Text>}
-          <Text color={at === SWITCH_STEPS ? 'success' : undefined} bold>{isLit ? '●' : '○'}</Text>
-          {at < SWITCH_STEPS && <Text dimColor>{'─'.repeat(SWITCH_STEPS - at)}</Text>}
+          <Text color={track}>▐</Text>
+          <Text backgroundColor={track}>{' '.repeat(at + 1)}</Text>
+          <Text color="#ffffff" backgroundColor={track}>⬤</Text>
+          <Text backgroundColor={track}>{' '.repeat(SWITCH_STEPS - at + 1)}</Text>
+          <Text color={track}>▌</Text>
         </Button>
       )
     }

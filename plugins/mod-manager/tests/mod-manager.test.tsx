@@ -88,22 +88,28 @@ test('on desktop the switch is a picture: teal track when on, grey when off, the
   await ui.unmount()
 })
 
-test('on the terminal the knob slides a cell a frame', async ($, on) => {
+test('on the terminal the switch is a colored pill whose knob slides a cell a frame', async ($, on) => {
   host(on)
   const clock = mock.clock(on)
   await $.command.run(RUN)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: {} as never })
-  expect((await ui.find({ key: KEY }))?.text).toBe('━━━━●')
+  const knobAt = async () => {
+    const drawn = await ui.find({ key: KEY })
+    return (drawn?.text ?? '').indexOf('⬤') - 2
+  }
+  expect((await ui.find({ key: KEY }))?.text).toBe('▐    ⬤ ▌')
+  expect(await knobAt()).toBe(3)
 
   const press = ui.press({ key: KEY })
   await clock.settle()
-  const frames: string[] = []
-  for (let i = 0; i < 4; i++) {
+  const frames: number[] = []
+  for (let i = 0; i < 3; i++) {
     await clock.advance(45)
-    frames.push((await ui.find({ key: KEY }))?.text ?? '')
+    frames.push(await knobAt())
   }
   await press
-  expect(frames).toEqual(['━━━●─', '━━●──', '━○───', '○────'])
+  expect(frames).toEqual([2, 1, 0])
+  expect((await ui.find({ key: KEY }))?.text).toBe('▐ ⬤    ▌')
   await ui.unmount()
 })
 
