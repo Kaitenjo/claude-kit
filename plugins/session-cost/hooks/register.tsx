@@ -94,8 +94,8 @@ async function refreshRate($: EngineInterface): Promise<void> {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
-      name: 'costo',
-      description: 'Costo stimato in euro: pannello di dettaglio | cambio <valore> | cambio auto',
+      name: 'session-cost',
+      description: 'Costo stimato in euro: pannello di dettaglio | rate <valore> | rate auto',
     })
     const usage = await $.session.usage()
     if (usage.cost && (await read($, cost)) === null) {
@@ -144,15 +144,16 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: 'costo' }, async ($, e) => {
+  on('command.run', { command: 'session-cost' }, async ($, e) => {
     const [verb, arg] = e.args.trim().toLowerCase().split(/\s+/)
-    if (verb === 'cambio') {
+    // `cambio` is the name it had before.
+    if (verb === 'rate' || verb === 'cambio') {
       if (arg === 'auto') {
         await $.store.delete('manualRate')
         await $.store.delete('rate')
       } else {
         const value = Number((arg ?? '').replace(',', '.'))
-        if (!(value > 0)) return { text: 'Uso: /costo cambio <euro per 1 dollaro> | /costo cambio auto' }
+        if (!(value > 0)) return { text: 'Uso: /session-cost rate <euro per 1 dollaro> | /session-cost rate auto' }
         await $.store.set('manualRate', value)
       }
       await refreshRate($)

@@ -2,7 +2,7 @@
 
 Mostra il costo stimato della sessione in euro (per esempio `€ 1,24`) tra le etichette sotto la casella del prompt, vicino al nome del modello. È una stima a prezzi API, non un addebito.
 
-`/costo` apre un pannello di dettaglio con:
+`/session-cost` apre un pannello di dettaglio con:
 
 - il costo della sessione e dell'ultimo turno;
 - i token dei turni: input, output, cache letta e scritta;
@@ -12,9 +12,9 @@ Il cambio dollaro/euro viene preso una volta al giorno dalla BCE tramite `api.fr
 
 Comandi:
 
-- `/costo`: apre il pannello.
-- `/costo cambio <valore>`: fissa a mano gli euro per 1 dollaro (es. `/costo cambio 0,92`).
-- `/costo cambio auto`: torna al cambio giornaliero della BCE.
+- `/session-cost`: apre il pannello.
+- `/session-cost rate <valore>`: fissa a mano gli euro per 1 dollaro (es. `/session-cost rate 0,92`).
+- `/session-cost rate auto`: torna al cambio giornaliero della BCE.
 
 Da verificare: la posizione a schermo dell'etichetta in euro non è ancora stata vista in un'app.
 
