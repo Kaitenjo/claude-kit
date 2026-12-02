@@ -15,9 +15,10 @@ declare module 'claude-code' {
       rows: ModRow[] | null
       /**
        * The mod whose switch is turning: where its knob stands (0 off … 3 on)
-       * and which end it is heading for.
+       * and which end it is heading for; `isSettled` once it got there and the
+       * list is being read again.
        */
-      busy: { id: string; at: number; isTurningOn: boolean } | null
+      busy: { id: string; at: number; isTurningOn: boolean; isSettled: boolean } | null
       error: string | null
       /** The key of the pane's element that holds the keyboard focus. */
       focused: string | null

@@ -11,6 +11,9 @@ const busy = atom({ plugin: 'mod-manager', key: 'busy' } as const, null)
 const error = atom({ plugin: 'mod-manager', key: 'error' } as const, null)
 // The key of the element in the pane that holds the keyboard focus.
 const focused = atom({ plugin: 'mod-manager', key: 'focused' } as const, null)
+// When the focus last moved: a press right after it came with a click.
+let focusedAt = 0
+const CLICK_FOCUS_MS = 400
 const SWITCH_STEPS = 3
 const FRAME_MS = 45
 // The plugins as the session loaded them: the source of the mods loaded only
@@ -81,7 +84,16 @@ async function refresh($: EngineInterface): Promise<void> {
 }
 
 async function placeKnob($: EngineInterface, id: string, at: number, to: number): Promise<void> {
-  await update($, busy, () => ({ id, at, isTurningOn: to === SWITCH_STEPS }))
+  await update($, busy, () => ({ id, at, isTurningOn: to === SWITCH_STEPS, isSettled: false }))
+}
+
+/**
+ * Draws the switch still at the end it came to, before the list is read
+ * again: a redraw would otherwise play the slide over from its first frame.
+ */
+async function settle($: EngineInterface, id: string, isOn: boolean): Promise<void> {
+  const at = isOn ? SWITCH_STEPS : 0
+  await update($, busy, () => ({ id, at, isTurningOn: isOn, isSettled: true }))
 }
 
 /**
@@ -168,7 +180,9 @@ async function toggle($: EngineInterface, mod: ModRow, isStepped: boolean): Prom
     if (exitCode !== 0) {
       await update($, error, () => (stderr || stdout).trim() || `claude plugin ${verb}: exit ${exitCode}`)
       await slide($, mod.id, to, from, isStepped)
+      await settle($, mod.id, mod.isEnabled)
     } else {
+      await settle($, mod.id, !mod.isEnabled)
       $.ui.toast(`${mod.title} ${mod.isEnabled ? 'spenta' : 'accesa'}`)
     }
   } finally {
@@ -192,7 +206,10 @@ export const register: Register = on => {
 
   on('ui.focus', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
     const moved = await next(e)
-    if (moved.deny === undefined) await update($, focused, () => e.element ?? null)
+    if (moved.deny === undefined) {
+      focusedAt = Date.now()
+      await update($, focused, () => e.element ?? null)
+    }
     return moved
   }).catch(($, e, next) => next(e))
 
@@ -204,12 +221,17 @@ export const register: Register = on => {
      * a rounded track with a white knob that slides across; the terminal draws
      * the same pill in colored cells, the knob moving a cell a frame.
      */
-    const toggleSwitch = (mod: ModRow, moving: { at: number; isTurningOn: boolean } | undefined) => {
+    const toggleSwitch = (mod: ModRow, turning: { at: number; isTurningOn: boolean; isSettled: boolean } | undefined) => {
+      const moving = turning?.isSettled === true ? undefined : turning
+      const isOn = turning?.isSettled === true ? turning.isTurningOn : mod.isEnabled
       const label = mod.isEnabled ? 'Spegni' : 'Accendi'
       // The press only starts a timer and returns: the work runs outside it,
       // so the surface draws no spinner of its own over the switch, which
       // shows the work itself.
       const onPress = (press: UiPressArgument) => {
+        // A click focuses the switch and presses it at once: it is the
+        // keyboard's focus alone that darkens the track.
+        if (Date.now() - focusedAt < CLICK_FOCUS_MS) void update($, focused, () => null)
         $.clock.after(0, () => {
           void toggle($, mod, press.surface === 'terminal')
         })
@@ -219,8 +241,8 @@ export const register: Register = on => {
         return (
           <Box key={`switch:${mod.id}`} position="relative">
             <Svg
-              source={switchSvg({ isOn: mod.isEnabled, isTurningOn: moving?.isTurningOn, isFocused: focus === `toggle:${mod.id}` })}
-              alt={mod.isEnabled ? 'Accesa' : 'Spenta'}
+              source={switchSvg({ isOn, isTurningOn: moving?.isTurningOn, isFocused: focus === `toggle:${mod.id}` })}
+              alt={isOn ? 'Accesa' : 'Spenta'}
               width={36}
               height={20}
             />
@@ -234,7 +256,7 @@ export const register: Register = on => {
       }
       // The terminal's pill: half blocks for its ends, the track filled
       // between them, and a large white knob that moves a cell a frame.
-      const at = moving?.at ?? (mod.isEnabled ? SWITCH_STEPS : 0)
+      const at = turning?.at ?? (mod.isEnabled ? SWITCH_STEPS : 0)
       const track = at * 2 >= SWITCH_STEPS ? TRACK_ON : TERMINAL_TRACK_OFF
       return (
         <Button key={`toggle:${mod.id}`} label={label} plain onPress={onPress}>

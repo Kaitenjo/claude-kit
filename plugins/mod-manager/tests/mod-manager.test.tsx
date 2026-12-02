@@ -20,13 +20,17 @@ function done(stdout: string) {
   return { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false }
 }
 
-/** Answers as the host would; with `slow`, enabling or disabling takes 300 ms on it. */
+/**
+ * Answers as the host would; with `slow`, enabling or disabling takes 300 ms
+ * on it, and so does each listing after one.
+ */
 function host(on: On, slow?: { sleep: (ms: number) => Promise<void> }) {
   const runs: string[][] = []
   let isEnabled = true
   on('process.run', async (_, e) => {
     runs.push([...e.argv])
     if (e.argv[2] === 'list') {
+      if (slow !== undefined && runs.length > 2) await slow.sleep(300)
       const list = LIST.map(one => (one.id.startsWith('auto-effort') ? { ...one, enabled: isEnabled } : one))
       return { value: done(JSON.stringify(list)) }
     }
@@ -96,6 +100,12 @@ test('on desktop the switch is a picture: teal track when on, grey when off, the
   expect((await picture()).source).toContain('@keyframes knob')
   expect((await picture()).source).toContain('class="spinner"')
   expect((await picture()).source).toContain('stroke="#14a39a"')
+  // Turned off, the list being read again: the switch stands still, off,
+  // with no slide left to play again from its first frame.
+  await clock.advance(300)
+  expect((await picture()).alt).toBe('Spenta')
+  expect((await picture()).source).not.toContain('@keyframes')
+  expect((await picture()).source).toContain('fill="#cfd2d6"')
   await clock.advance(1000)
   await press
   expect((await picture()).alt).toBe('Spenta')
