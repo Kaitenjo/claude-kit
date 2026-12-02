@@ -173,7 +173,14 @@ export const register: Register = on => {
     const total = await read($, cost)
     if (total === null) return next(e)
     const label = euro(total.usd, await read($, rate))
-    return next({ ...e, props: { ...e.props, modes: [...e.props.modes, label] } })
+    const modes = [...e.props.modes, label]
+    // The desktop app draws no label added to the list: it is drawn here,
+    // with the other labels, as the terminal joins them.
+    if (e.surface === 'desktop' || e.surface === 'vscode') {
+      const { Text } = $.ui.resolve(e)
+      return <Text dimColor>{modes.join(' & ')}</Text>
+    }
+    return next({ ...e, props: { ...e.props, modes } })
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

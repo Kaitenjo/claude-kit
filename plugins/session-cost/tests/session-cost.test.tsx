@@ -31,6 +31,17 @@ test('l\'etichetta e il pannello mostrano gli euro', async ($, on) => {
   expect((await label.find({ type: 'Text', text: /€/ }))?.text).toBe('focus & € 1,00')
   await label.unmount()
 
+  // On the terminal the label joins the list the engine draws.
+  const line = await $.ui.mount({
+    plugin: 'session-cost',
+    component: 'SessionMode',
+    requestId: 'mode',
+    props: { modes: ['focus'] },
+    surface: 'terminal',
+  })
+  expect((await line.find({ type: 'Text', text: /€/ }))?.text).toBe('focus & € 1,00')
+  await line.unmount()
+
   const pane = await $.ui.mount({
     plugin: 'session-cost',
     component: 'Pane',
