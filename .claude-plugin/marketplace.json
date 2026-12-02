@@ -22,7 +22,13 @@
     {
       "name": "mod-manager",
       "source": "./plugins/mod-manager",
-      "description": "Mod: pannello laterale con le mod installate e un pulsante per accenderle o spegnerle",
+      "description": "Mod: pannello laterale con le mod installate e uno switch per accenderle o spegnerle",
+      "category": "productivity"
+    },
+    {
+      "name": "costo-euro",
+      "source": "./plugins/costo-euro",
+      "description": "Mod: costo stimato della sessione in euro accanto al nome del modello, con un pannello di dettaglio",
       "category": "productivity"
     }
   ]
