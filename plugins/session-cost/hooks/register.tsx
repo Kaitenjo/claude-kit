@@ -3,21 +3,21 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Cost, Rate, Tokens } from '../types'
 
-const PANE = 'costo-euro'
+const PANE = 'session-cost'
 const RATE_URL = 'https://api.frankfurter.app/latest?from=USD&to=EUR'
 const FALLBACK: Rate = { eur: 0.86, source: 'predefinito', day: '' }
 
-const cost = atom({ plugin: 'costo-euro', key: 'cost' } as const, null)
-const rate = atom({ plugin: 'costo-euro', key: 'rate' } as const, FALLBACK)
-const tokens = atom({ plugin: 'costo-euro', key: 'tokens' } as const, {
+const cost = atom({ plugin: 'session-cost', key: 'cost' } as const, null)
+const rate = atom({ plugin: 'session-cost', key: 'rate' } as const, FALLBACK)
+const tokens = atom({ plugin: 'session-cost', key: 'tokens' } as const, {
   input: 0,
   output: 0,
   cacheRead: 0,
   cacheWrite: 0,
 })
-const turnStartUsd = atom({ plugin: 'costo-euro', key: 'turnStartUsd' } as const, null)
-const lastTurnUsd = atom({ plugin: 'costo-euro', key: 'lastTurnUsd' } as const, null)
-const history = atom({ plugin: 'costo-euro', key: 'history' } as const, {})
+const turnStartUsd = atom({ plugin: 'session-cost', key: 'turnStartUsd' } as const, null)
+const lastTurnUsd = atom({ plugin: 'session-cost', key: 'lastTurnUsd' } as const, null)
+const history = atom({ plugin: 'session-cost', key: 'history' } as const, {})
 
 const euro = (usd: number, r: Rate): string => {
   const value = usd * r.eur

@@ -22,7 +22,7 @@ test('l\'etichetta e il pannello mostrano gli euro', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
   const label = await $.ui.mount({
-    plugin: 'costo-euro',
+    plugin: 'session-cost',
     component: 'SessionMode',
     requestId: 'mode',
     props: { modes: ['focus'] },
@@ -32,9 +32,9 @@ test('l\'etichetta e il pannello mostrano gli euro', async ($, on) => {
   await label.unmount()
 
   const pane = await $.ui.mount({
-    plugin: 'costo-euro',
+    plugin: 'session-cost',
     component: 'Pane',
-    requestId: 'costo-euro',
+    requestId: 'session-cost',
     props: {
       title: 'Costo',
       isFocused: false,

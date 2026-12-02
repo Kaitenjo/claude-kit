@@ -26,8 +26,8 @@
       "category": "productivity"
     },
     {
-      "name": "costo-euro",
-      "source": "./plugins/costo-euro",
+      "name": "session-cost",
+      "source": "./plugins/session-cost",
       "description": "Mod: costo stimato della sessione in euro accanto al nome del modello, con un pannello di dettaglio",
       "category": "productivity"
     }

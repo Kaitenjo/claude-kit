@@ -1,4 +1,4 @@
-# costo-euro
+# Session Cost (session-cost)
 
 Mostra il costo stimato della sessione in euro (per esempio `€ 1,24`) tra le etichette sotto la casella del prompt, vicino al nome del modello. È una stima a prezzi API, non un addebito.
 
@@ -21,5 +21,5 @@ Da verificare: la posizione a schermo dell'etichetta in euro non è ancora stata
 ## Installazione
 
 ```
-/plugin install costo-euro --marketplace Kaitenjo/claude-kit
+/plugin install session-cost --marketplace Kaitenjo/claude-kit
 ```

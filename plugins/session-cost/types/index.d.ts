@@ -6,7 +6,7 @@ export type Tokens = { input: number; output: number; cacheRead: number; cacheWr
 
 declare module 'claude-code' {
   interface PluginState {
-    'costo-euro': {
+    'session-cost': {
       cost: Cost | null
       rate: Rate
       tokens: Tokens
