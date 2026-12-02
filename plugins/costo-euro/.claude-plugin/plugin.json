@@ -1,7 +1,6 @@
 {
   "name": "costo-euro",
-  "displayName": "Costo in euro",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mostra in euro il costo stimato della sessione accanto alle etichette sotto la casella, con un pannello di dettaglio (/costo)",
   "author": {
     "name": "Kaitenjo"

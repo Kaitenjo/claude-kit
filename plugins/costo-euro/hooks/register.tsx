@@ -171,7 +171,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
     const total = await read($, cost)
     if (total === null) return next(e)
-    const label = `≈ ${euro(total.usd, await read($, rate))}`
+    const label = euro(total.usd, await read($, rate))
     return next({ ...e, props: { ...e.props, modes: [...e.props.modes, label] } })
   })
 

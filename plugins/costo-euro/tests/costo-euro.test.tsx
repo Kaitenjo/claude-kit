@@ -28,7 +28,7 @@ test('l\'etichetta e il pannello mostrano gli euro', async ($, on) => {
     props: { modes: ['focus'] },
     surface: 'desktop',
   })
-  expect((await label.find({ type: 'Text', text: /€/ }))?.text).toBe('focus & ≈ € 1,00')
+  expect((await label.find({ type: 'Text', text: /€/ }))?.text).toBe('focus & € 1,00')
   await label.unmount()
 
   const pane = await $.ui.mount({

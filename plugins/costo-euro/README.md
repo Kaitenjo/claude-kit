@@ -1,6 +1,6 @@
 # costo-euro
 
-Mostra il costo stimato della sessione in euro (per esempio `≈ € 1,24`) tra le etichette sotto la casella del prompt, vicino al nome del modello. È una stima a prezzi API, non un addebito.
+Mostra il costo stimato della sessione in euro (per esempio `€ 1,24`) tra le etichette sotto la casella del prompt, vicino al nome del modello. È una stima a prezzi API, non un addebito.
 
 `/costo` apre un pannello di dettaglio con:
 
