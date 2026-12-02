@@ -27,8 +27,9 @@ const { theme, problems } = makeColors({
 
 const LOOK: ThemeSetArgs = {
   colors: theme,
-  // Panels of dark glass over the scene.
-  backdrop: { scene: SCENE_NAME, glass: { blur: 14, tint: '#0e0506', opacity: 0.62 } },
+  // No frosted glass: the desktop app puts it over the chat column, not the
+  // side bars, and the messages keep their own dark boxes to be read on.
+  backdrop: { scene: SCENE_NAME, glass: false },
   style: {
     UserMessage: { backgroundColor: '#5a0a10', color: '#fff1f1', borderColor: '#ff2a35', borderWidth: 1, radius: [14, 14, 2, 14], padding: 12 },
     AssistantMessage: { backgroundColor: '#0d0506', borderColor: '#5c1016', borderWidth: 1, radius: [2, 14, 14, 14], padding: 14 },

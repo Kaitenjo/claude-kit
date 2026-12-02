@@ -3,7 +3,7 @@
 Tema rosso e nero per l'app desktop e mobile di Claude Code:
 
 - **Sfondo:** una rete continua di rami spinosi in stile cyber sigilism che copre tutta la finestra. Ci sono anche stelle a quattro punte e due ornamenti neo-tribali capovolti. La rete pulsa piano di luce rossa e le stelle brillano a turno.
-- **Pannelli:** vetro scuro e traslucido sopra lo sfondo.
+- **Senza vetro:** lo sfondo si vede nitido dietro la chat. Le barre laterali restano scure: è l'app a decidere dove mettere il vetro, e un tema non può renderle trasparenti.
 - **Colori:** superfici nere con un riflesso rosso, testo chiaro, rosso cremisi come colore principale.
 - **Messaggi:** i tuoi su fondo cremisi con bordo rosso acceso, quelli di Claude su nero con bordo rosso scuro.
 
