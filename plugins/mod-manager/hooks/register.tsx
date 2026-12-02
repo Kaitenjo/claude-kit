@@ -9,6 +9,8 @@ const TITLE = 'Mods installate'
 const rows = atom({ plugin: 'mod-manager', key: 'rows' } as const, null)
 const busy = atom({ plugin: 'mod-manager', key: 'busy' } as const, null)
 const error = atom({ plugin: 'mod-manager', key: 'error' } as const, null)
+const SWITCH_STEPS = 4
+const FRAME_MS = 45
 // The plugins as the session loaded them: the source of the mods loaded only
 // for this session (`session` scope), which `claude plugin list` does not know.
 const loaded = atom({ plugin: 'engine', key: 'plugins' } as const, undefined)
@@ -76,16 +78,35 @@ async function refresh($: EngineInterface): Promise<void> {
   }
 }
 
+async function placeKnob($: EngineInterface, id: string, at: number): Promise<void> {
+  await update($, busy, () => ({ id, at }))
+}
+
+/** Slides the switch's knob one cell a frame, from one end to the other. */
+async function slide($: EngineInterface, id: string, from: number, to: number): Promise<void> {
+  const step = Math.sign(to - from)
+  for (let at = from + step; step !== 0 && at !== to + step; at += step) {
+    await $.clock.sleep(FRAME_MS)
+    await placeKnob($, id, at)
+  }
+}
+
 async function toggle($: EngineInterface, mod: ModRow): Promise<void> {
   if (mod.scope === null || (await read($, busy)) !== null) return
-  await update($, busy, () => mod.id)
+  const from = mod.isEnabled ? SWITCH_STEPS : 0
+  const to = SWITCH_STEPS - from
+  await placeKnob($, mod.id, from)
   try {
     const verb = mod.isEnabled ? 'disable' : 'enable'
+    // The knob slides while the command runs, so the press answers at once.
+    const motion = slide($, mod.id, from, to)
     const { exitCode, stderr, stdout } = await $.process.run([
       'claude', 'plugin', verb, mod.id, '--scope', mod.scope,
     ])
+    await motion
     if (exitCode !== 0) {
       await update($, error, () => (stderr || stdout).trim() || `claude plugin ${verb}: exit ${exitCode}`)
+      await slide($, mod.id, to, from)
     } else {
       $.ui.toast(`${mod.title} ${mod.isEnabled ? 'spenta' : 'accesa'}`)
     }
@@ -110,8 +131,25 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button } = $.ui.resolve(e)
+
+    /**
+     * A switch: a track with a knob that slides to the right when it turns on.
+     * Drawn as a plain Button so every surface can press it.
+     */
+    const toggleSwitch = (id: string, at: number, label: string, isBusy: boolean) => {
+      const isOn = at === SWITCH_STEPS
+      const isLit = at * 2 >= SWITCH_STEPS
+      return (
+        <Button key={`toggle:${id}`} label={label} plain dimColor={isBusy} onPress={() => toggle($, mods.get(id)!)}>
+          {at > 0 && <Text color={isLit ? 'success' : undefined} dimColor={!isLit}>{'━'.repeat(at)}</Text>}
+          <Text color={isOn ? 'success' : undefined} bold>{isLit ? '●' : '○'}</Text>
+          {at < SWITCH_STEPS && <Text dimColor>{'─'.repeat(SWITCH_STEPS - at)}</Text>}
+        </Button>
+      )
+    }
     const installed = await read($, rows)
     const list = installed === null ? null : [...installed, ...(await sessionMods($, installed))]
+    const mods = new Map((list ?? []).map(mod => [mod.id, mod]))
     const working = await read($, busy)
     const problem = await read($, error)
 
@@ -134,12 +172,12 @@ export const register: Register = on => {
                 {mod.isEnabled ? '● Abilitata' : '○ Disabilitata'}
               </Text>
               {mod.scope !== null && mod.id.split('@')[0] !== $.plugin.name && (
-                <Button
-                  key={`toggle:${mod.id}`}
-                  label={working === mod.id ? '…' : mod.isEnabled ? 'Spegni' : 'Accendi'}
-                  variant={mod.isEnabled ? 'secondary' : 'primary'}
-                  onPress={() => toggle($, mod)}
-                />
+                toggleSwitch(
+                  mod.id,
+                  working?.id === mod.id ? working.at : mod.isEnabled ? SWITCH_STEPS : 0,
+                  mod.isEnabled ? 'Spegni' : 'Accendi',
+                  working !== null,
+                )
               )}
             </Box>
           </Box>
