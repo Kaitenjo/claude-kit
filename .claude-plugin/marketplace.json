@@ -28,7 +28,7 @@
     {
       "name": "session-cost",
       "source": "./plugins/session-cost",
-      "description": "Mod: costo stimato della sessione in euro accanto al nome del modello, con un pannello di dettaglio",
+      "description": "Mod: token spesi nella sessione sotto il prompt, e il costo in euro di ogni risposta",
       "category": "productivity"
     }
   ]

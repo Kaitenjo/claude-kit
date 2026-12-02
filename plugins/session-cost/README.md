@@ -1,22 +1,16 @@
 # Session Cost (session-cost)
 
-Mostra il costo stimato della sessione in euro (per esempio `€ 1,24`) tra le etichette sotto la casella del prompt, vicino al nome del modello. È una stima a prezzi API, non un addebito.
+Sotto la casella del prompt, tra le etichette in basso, il totale dei token spesi nella sessione (per esempio `142.536 token`). Conta tutti i turni, anche quelli dei subagenti: input, output, cache letta e cache scritta.
 
-`/session-cost` apre un pannello di dettaglio con:
-
-- il costo della sessione e dell'ultimo turno;
-- i token dei turni: input, output, cache letta e scritta;
-- il costo degli ultimi 14 giorni, sommato tra tutte le sessioni.
-
-Il cambio dollaro/euro viene preso una volta al giorno dalla BCE tramite `api.frankfurter.app`. Se non è raggiungibile resta l'ultimo cambio salvato, o 0,86 se non ce n'è nessuno.
+Sotto ogni risposta di Claude, una riga con quanto è costato quel turno in euro e quanti token ha usato (per esempio `€ 0,007 · 16.149 token`). Il costo è una stima a prezzi API, non un addebito.
 
 Comandi:
 
-- `/session-cost`: apre il pannello.
+- `/session-cost`: i token della sessione divisi per tipo e il costo stimato.
 - `/session-cost rate <valore>`: fissa a mano gli euro per 1 dollaro (es. `/session-cost rate 0,92`).
-- `/session-cost rate auto`: torna al cambio giornaliero della BCE.
+- `/session-cost rate auto`: torna al cambio del giorno, preso dalla BCE tramite `api.frankfurter.app` (se non è raggiungibile resta l'ultimo salvato, o 0,86).
 
-Da verificare: la posizione a schermo dell'etichetta in euro non è ancora stata vista in un'app.
+Da verificare: la posizione a schermo del totale dei token non è ancora stata vista in un'app.
 
 ## Installazione
 

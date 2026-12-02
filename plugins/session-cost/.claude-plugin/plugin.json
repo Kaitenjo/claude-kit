@@ -1,8 +1,8 @@
 {
   "name": "session-cost",
   "displayName": "Session Cost",
-  "version": "0.2.2",
-  "description": "Mostra in euro il costo stimato della sessione accanto alle etichette sotto la casella, con un pannello di dettaglio (/session-cost)",
+  "version": "0.3.0",
+  "description": "I token spesi nella sessione sotto la casella del prompt, e il costo in euro di ogni risposta sotto di essa",
   "author": {
     "name": "Kaitenjo"
   },
