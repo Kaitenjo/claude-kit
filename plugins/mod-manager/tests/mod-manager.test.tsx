@@ -42,67 +42,80 @@ function host(on: On) {
 
 const PANE = { plugin: 'mod-manager', component: 'Pane', requestId: 'mod-manager' } as const
 
+const RUN = {
+  command: 'mods', args: '',
+  origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 },
+} as const
+const KEY = 'toggle:auto-effort@claude-kit'
+
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`lists only the mods, and toggles one (${surface})`, async ($, on) => {
+  test(`lists only the mods, and toggles one with its switch (${surface})`, async ($, on) => {
     const runs = host(on)
     const clock = mock.clock(on)
-    await $.command.run({
-      command: 'mods', args: '',
-      origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 },
-    })
+    await $.command.run(RUN)
     const ui = await $.ui.mount({ ...PANE, surface, props: {} as never })
     expect(await ui.find({ type: 'Text', text: 'Auto Effort' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: 'core' })).toBeUndefined()
-    expect(await ui.find({ type: 'Text', text: '● Abilitata' })).toBeDefined()
+    expect((await ui.find({ key: KEY }))?.props.label).toBe('Spegni')
 
-    const press = ui.press({ key: 'toggle:auto-effort@claude-kit' })
+    const press = ui.press({ key: KEY })
     await clock.advance(1000)
     await press
     expect(runs).toContainEqual(['claude', 'plugin', 'disable', 'auto-effort@claude-kit', '--scope', 'user'])
-    expect(await ui.find({ type: 'Text', text: '○ Disabilitata' })).toBeDefined()
-    const toggle = await ui.find({ key: 'toggle:auto-effort@claude-kit' })
-    expect(toggle?.props.label).toBe('Accendi')
-    expect(toggle?.text).toBe('○────')
+    expect((await ui.find({ key: KEY }))?.props.label).toBe('Accendi')
     await ui.unmount()
   })
 }
 
-test('the switch knob slides across while the mod turns off', async ($, on) => {
+test('on desktop the switch is a picture: teal track when on, grey when off, the knob sliding', async ($, on) => {
   host(on)
   const clock = mock.clock(on)
-  await $.command.run({
-    command: 'mods', args: '',
-    origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 },
-  })
+  await $.command.run(RUN)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: {} as never })
-  const key = 'toggle:auto-effort@claude-kit'
-  expect((await ui.find({ key }))?.text).toBe('━━━━●')
+  const picture = async () => (await ui.find({ type: 'Svg' }))?.props as { source: string; alt: string }
+  expect((await picture()).alt).toBe('Accesa')
+  expect((await picture()).source).toContain('fill="#14a39a"')
+  expect((await picture()).source).not.toContain('@keyframes')
 
-  const press = ui.press({ key })
+  const press = ui.press({ key: KEY })
+  await clock.settle()
+  expect((await picture()).source).toContain('@keyframes knob')
+  await clock.advance(1000)
+  await press
+  expect((await picture()).alt).toBe('Spenta')
+  expect((await picture()).source).toContain('fill="#cfd2d6"')
+  expect((await picture()).source).not.toContain('@keyframes')
+  await ui.unmount()
+})
+
+test('on the terminal the knob slides a cell a frame', async ($, on) => {
+  host(on)
+  const clock = mock.clock(on)
+  await $.command.run(RUN)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal', props: {} as never })
+  expect((await ui.find({ key: KEY }))?.text).toBe('━━━━●')
+
+  const press = ui.press({ key: KEY })
   await clock.settle()
   const frames: string[] = []
   for (let i = 0; i < 4; i++) {
     await clock.advance(45)
-    frames.push((await ui.find({ key }))?.text ?? '')
+    frames.push((await ui.find({ key: KEY }))?.text ?? '')
   }
   await press
   expect(frames).toEqual(['━━━●─', '━━●──', '━○───', '○────'])
-  expect(await ui.find({ type: 'Text', text: '○ Disabilitata' })).toBeDefined()
   await ui.unmount()
 })
 
-test('mods loaded only for this session are listed without a button', async ($, on) => {
+test('mods loaded only for this session are listed without a switch', async ($, on) => {
   host(on)
   on('state.get', { plugin: 'engine', key: 'plugins' }, () => ({
     value: { value: [{ name: 'auto-effort', scope: 'session', state: 'enabled' }, { name: 'dev-thing', scope: 'session', state: 'enabled' }], version: 1 },
   }))
-  await $.command.run({
-    command: 'mods', args: '',
-    origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 },
-  })
+  await $.command.run(RUN)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop', props: {} as never })
   expect(await ui.find({ type: 'Text', text: 'dev-thing' })).toBeDefined()
-  expect((await ui.find({ key: 'toggle:auto-effort@claude-kit' }))?.props.label).toBe('Spegni')
+  expect((await ui.find({ key: KEY }))?.props.label).toBe('Spegni')
   expect(await ui.find({ key: 'toggle:dev-thing' })).toBeUndefined()
   await ui.unmount()
 })

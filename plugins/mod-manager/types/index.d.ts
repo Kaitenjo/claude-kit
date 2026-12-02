@@ -13,8 +13,11 @@ declare module 'claude-code' {
   interface PluginState {
     'mod-manager': {
       rows: ModRow[] | null
-      /** The mod whose switch is turning, and where its knob stands (0 off … 4 on). */
-      busy: { id: string; at: number } | null
+      /**
+       * The mod whose switch is turning: where its knob stands (0 off … 4 on)
+       * and which end it is heading for.
+       */
+      busy: { id: string; at: number; isTurningOn: boolean } | null
       error: string | null
     }
   }

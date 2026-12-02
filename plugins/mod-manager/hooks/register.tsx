@@ -78,24 +78,55 @@ async function refresh($: EngineInterface): Promise<void> {
   }
 }
 
-async function placeKnob($: EngineInterface, id: string, at: number): Promise<void> {
-  await update($, busy, () => ({ id, at }))
+async function placeKnob($: EngineInterface, id: string, at: number, to: number): Promise<void> {
+  await update($, busy, () => ({ id, at, isTurningOn: to === SWITCH_STEPS }))
 }
 
-/** Slides the switch's knob one cell a frame, from one end to the other. */
+/** Slides the switch's knob one step a frame, from one end to the other. */
 async function slide($: EngineInterface, id: string, from: number, to: number): Promise<void> {
   const step = Math.sign(to - from)
+  await placeKnob($, id, from, to)
   for (let at = from + step; step !== 0 && at !== to + step; at += step) {
     await $.clock.sleep(FRAME_MS)
-    await placeKnob($, id, at)
+    await placeKnob($, id, at, to)
   }
+}
+
+const TRACK_ON = '#14a39a'
+const TRACK_OFF = '#cfd2d6'
+const SWITCH_MS = 220
+
+/**
+ * The switch as a picture: a rounded track and a white knob. `isTurningOn`
+ * set plays the slide towards that end once, track color included.
+ */
+function switchSvg(isOn: boolean, isTurningOn?: boolean): string {
+  const left = 10
+  const right = 26
+  const moving = isTurningOn !== undefined
+  const end = moving ? isTurningOn : isOn
+  const style = moving
+    ? `<style>
+  @keyframes knob { from { transform: translateX(${end ? left - right : right - left}px) } to { transform: translateX(0) } }
+  @keyframes track { from { fill: ${end ? TRACK_OFF : TRACK_ON} } to { fill: ${end ? TRACK_ON : TRACK_OFF} } }
+  .knob { animation: knob ${SWITCH_MS}ms cubic-bezier(.4,0,.2,1) both }
+  .track { animation: track ${SWITCH_MS}ms ease both }
+</style>`
+    : ''
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="20" viewBox="0 0 36 20">${style}
+  <rect class="track" x="0" y="0" width="36" height="20" rx="10" fill="${end ? TRACK_ON : TRACK_OFF}"/>
+  <g class="knob">
+    <circle cx="${end ? right : left}" cy="10.6" r="8" fill="#000" opacity=".18"/>
+    <circle cx="${end ? right : left}" cy="10" r="8" fill="#fff"/>
+  </g>
+</svg>`
 }
 
 async function toggle($: EngineInterface, mod: ModRow): Promise<void> {
   if (mod.scope === null || (await read($, busy)) !== null) return
   const from = mod.isEnabled ? SWITCH_STEPS : 0
   const to = SWITCH_STEPS - from
-  await placeKnob($, mod.id, from)
+  await placeKnob($, mod.id, from, to)
   try {
     const verb = mod.isEnabled ? 'disable' : 'enable'
     // The knob slides while the command runs, so the press answers at once.
@@ -133,23 +164,43 @@ export const register: Register = on => {
     const { Box, Text, Button } = $.ui.resolve(e)
 
     /**
-     * A switch: a track with a knob that slides to the right when it turns on.
-     * Drawn as a plain Button so every surface can press it.
+     * A switch, pressed anywhere on it. Where the surface draws pictures it is
+     * a rounded track with a white knob that slides across; the terminal draws
+     * it in characters, the knob moving a cell a frame.
      */
-    const toggleSwitch = (id: string, at: number, label: string, isBusy: boolean) => {
-      const isOn = at === SWITCH_STEPS
+    const toggleSwitch = (mod: ModRow, moving: { at: number; isTurningOn: boolean } | undefined) => {
+      const label = mod.isEnabled ? 'Spegni' : 'Accendi'
+      const onPress = () => toggle($, mod)
+      if (e.surface !== 'terminal') {
+        const { Svg } = $.ui.resolve(e)
+        return (
+          <Box key={`switch:${mod.id}`} position="relative">
+            <Svg
+              source={switchSvg(mod.isEnabled, moving?.isTurningOn)}
+              alt={mod.isEnabled ? 'Accesa' : 'Spenta'}
+              width={36}
+              height={20}
+            />
+            <Box position="absolute" top={0} left={0} right={0} bottom={0}>
+              <Button key={`toggle:${mod.id}`} label={label} plain onPress={onPress}>
+                <Text color="transparent">{'\u2800\u2800\u2800'}</Text>
+              </Button>
+            </Box>
+          </Box>
+        )
+      }
+      const at = moving?.at ?? (mod.isEnabled ? SWITCH_STEPS : 0)
       const isLit = at * 2 >= SWITCH_STEPS
       return (
-        <Button key={`toggle:${id}`} label={label} plain dimColor={isBusy} onPress={() => toggle($, mods.get(id)!)}>
+        <Button key={`toggle:${mod.id}`} label={label} plain onPress={onPress}>
           {at > 0 && <Text color={isLit ? 'success' : undefined} dimColor={!isLit}>{'━'.repeat(at)}</Text>}
-          <Text color={isOn ? 'success' : undefined} bold>{isLit ? '●' : '○'}</Text>
+          <Text color={at === SWITCH_STEPS ? 'success' : undefined} bold>{isLit ? '●' : '○'}</Text>
           {at < SWITCH_STEPS && <Text dimColor>{'─'.repeat(SWITCH_STEPS - at)}</Text>}
         </Button>
       )
     }
     const installed = await read($, rows)
     const list = installed === null ? null : [...installed, ...(await sessionMods($, installed))]
-    const mods = new Map((list ?? []).map(mod => [mod.id, mod]))
     const working = await read($, busy)
     const problem = await read($, error)
 
@@ -162,23 +213,17 @@ export const register: Register = on => {
         {list === null && problem === null && <Text dimColor>Caricamento…</Text>}
         {list !== null && list.length === 0 && <Text dimColor>Nessuna mod installata.</Text>}
         {(list ?? []).map(mod => (
-          <Box key={mod.id} flexDirection="row" justifyContent="space-between" gap={2}>
+          <Box key={mod.id} flexDirection="row" justifyContent="space-between" alignItems="center" gap={2}>
             <Box flexDirection="column" flexShrink={1}>
               <Text bold>{mod.title}</Text>
               {mod.description !== '' && <Text dimColor>{mod.description}</Text>}
             </Box>
-            <Box flexDirection="column" alignItems="flex-end" flexShrink={0}>
-              <Text color={mod.isEnabled ? 'success' : undefined} dimColor={!mod.isEnabled}>
-                {mod.isEnabled ? '● Abilitata' : '○ Disabilitata'}
-              </Text>
-              {mod.scope !== null && mod.id.split('@')[0] !== $.plugin.name && (
-                toggleSwitch(
-                  mod.id,
-                  working?.id === mod.id ? working.at : mod.isEnabled ? SWITCH_STEPS : 0,
-                  mod.isEnabled ? 'Spegni' : 'Accendi',
-                  working !== null,
-                )
-              )}
+            <Box flexShrink={0}>
+              {mod.scope !== null && mod.id.split('@')[0] !== $.plugin.name
+                ? toggleSwitch(mod, working?.id === mod.id ? working : undefined)
+                : <Text color={mod.isEnabled ? 'success' : undefined} dimColor={!mod.isEnabled}>
+                    {mod.isEnabled ? 'Accesa' : 'Spenta'}
+                  </Text>}
             </Box>
           </Box>
         ))}
