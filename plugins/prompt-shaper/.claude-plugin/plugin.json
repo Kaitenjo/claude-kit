@@ -1,0 +1,11 @@
+{
+  "name": "prompt-shaper",
+  "displayName": "Prompt Shaper",
+  "version": "0.1.0",
+  "description": "Riconosce un prompt disordinato e propone di riscriverlo in: il lavoro da fare, il perché, i paletti, definition of done",
+  "author": {
+    "name": "Kaitenjo"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

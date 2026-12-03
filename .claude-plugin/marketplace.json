@@ -36,6 +36,12 @@
       "source": "./plugins/crimson-sigil",
       "description": "Tema: rosso e nero, rete cyber sigilism animata sullo sfondo",
       "category": "productivity"
+    },
+    {
+      "name": "prompt-shaper",
+      "source": "./plugins/prompt-shaper",
+      "description": "Mod: riconosce un prompt disordinato e propone di riscriverlo in lavoro, perché, paletti e definition of done",
+      "category": "productivity"
     }
   ]
 }
