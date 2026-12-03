@@ -18,6 +18,26 @@
   export { };
   ```
 
+## Blocks
+
+- Never an inline `if`, `else` or `for`: the body always goes in braces, on lines of its own, even when it is a single statement (`return`, `continue`, `break`, `throw`, a call). An `if`/`else` holding one line each is still a ternary ([code-style.md](code-style.md)).
+
+  ```ts
+  // ✗
+  if (!items?.length) return;
+  for (let i = 0; i < items.length; i++) total += items[i].size;
+  if (isOpen) close(); else open();
+
+  // ✓
+  if (!items?.length) {
+    return;
+  }
+  for (let i = 0; i < items.length; i++) {
+    total += items[i].size;
+  }
+  isOpen ? close() : open();
+  ```
+
 ## Imports
 
 - `import type { … }` for type-only imports; no undeclared side-effect-only imports (`noUncheckedSideEffectImports`).
