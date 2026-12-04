@@ -7,7 +7,7 @@
 - `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` may be off: handle optionals explicitly and validate at runtime where it matters.
 - Derive a type from its sources (`Pick`, `Omit`, `Exclude`, `Extract`, `Parameters`, `ReturnType`, mapped types, `Type['member']`…) instead of redefining it; a standalone type only for members that exist nowhere else.
 - `readonly` on properties/arrays never reassigned, especially in shared models.
-- Never `window`, `global` or `self`: the global object is always `globalThis` (`globalThis.addEventListener(…)`, `globalThis.location`).
+- Never `window`, `global` or `self`: the global object is always `globalThis` (`globalThis.addEventListener(…)`, `globalThis.location`), but for a symbol-keyed global (below).
 - A global the standard library lacks (`trustedTypes`, a property a script sets on the page) is declared by module augmentation in a `.d.ts` of the package (`src/globals.d.ts`), its type in a `*.type.ts`: a `var` inside `declare global` adds it to `globalThis`, and an `interface Window { … }` there adds it to `Window` too when it lives on the page's window. It is then read as `globalThis.name`; never through a cast (`globalThis as unknown as { … }`, `(window as any)`).
 
   ```ts
@@ -24,6 +24,25 @@
 
   // ✓ use
   const policy = globalThis.trustedTypes?.createPolicy('app', rules);
+  ```
+- The one exception is a global keyed by a symbol: `declare global` cannot add a symbol key to `globalThis` (a `var` needs a name), so it goes in `interface Window` with a computed key, and that global alone is read through `window[KEY]`. Every global with a name stays on `globalThis`.
+
+  ```ts
+  // ✓ src/globals.d.ts
+  import type { REGISTRY } from './registry.const';
+  import type { Registry } from './registry.type';
+
+  declare global {
+    interface Window {
+      [REGISTRY]: Registry | undefined;
+    }
+  }
+
+  // ✓ src/registry.const.ts
+  export const REGISTRY: unique symbol = Symbol('registry');
+
+  // ✓ use
+  const registry = window[REGISTRY];
   ```
 
 ## Blocks
